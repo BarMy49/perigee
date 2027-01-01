@@ -159,6 +159,92 @@ private slots:
         QCOMPARE(prefs->width, 1280);
     }
 
+    void customProfilesCreateRenameDelete()
+    {
+        auto prefs = StreamingPreferences::get();
+        const auto keys = [&] {
+            QStringList list;
+            for (const auto& profile : prefs->sessionProfiles()) list.append(profile.toMap().value("key").toString());
+            return list;
+        };
+        QCOMPARE(keys(), QStringList({"programming", "gaming"}));
+        QCOMPARE(prefs->sessionProfileTitle("programming"), QString("Programming"));
+        QVERIFY(prefs->selectSessionProfile("gaming"));
+        prefs->fps = 90;
+        auto values = prefs->sessionPreferencesSnapshot();
+        values["width"] = "2560";
+        values["fps"] = 144;
+        QSignalSpy listChanges(prefs, &StreamingPreferences::sessionProfilesChanged);
+        QSignalSpy selectionChanges(prefs, &StreamingPreferences::sessionProfileChanged);
+        const QString title = QString::fromUtf8("Praca, \"R&D\" \u017c\u00f3\u0142w");
+        QVERIFY(prefs->createSessionProfile("  " + title + " \n", values));
+        QCOMPARE(listChanges.size(), 1);
+        QCOMPARE(selectionChanges.size(), 1);
+        const QString custom = prefs->sessionProfile();
+        QCOMPARE(keys(), QStringList({"programming", "gaming", custom}));
+        QCOMPARE(prefs->sessionProfileTitle(custom), title);
+        QCOMPARE(prefs->width, 2560);
+        QCOMPARE(prefs->fps, 144);
+        QCOMPARE(prefs->sessionProfileValues("gaming").value("fps").toInt(), 90);
+
+        prefs->fps = 75;
+        prefs->save();
+        QVERIFY(prefs->selectSessionProfile("gaming"));
+        QCOMPARE(prefs->fps, 90);
+        QVERIFY(prefs->selectSessionProfile(custom));
+        QCOMPARE(prefs->fps, 75);
+        prefs->fps = 30;
+        prefs->reload();
+        QCOMPARE(prefs->fps, 75);
+
+        QVERIFY(prefs->renameSessionProfile(custom, "Travel"));
+        QCOMPARE(prefs->sessionProfileTitle(custom), QString("Travel"));
+        QCOMPARE(prefs->sessionProfile(), custom);
+        QVERIFY(prefs->renameSessionProfile("gaming", "Couch"));
+        QCOMPARE(QSettings().value("sessionprofilenames/gaming").toString(), QString("Couch"));
+        QVERIFY(prefs->renameSessionProfile("gaming", "Gaming"));
+        QVERIFY(!QSettings().contains("sessionprofilenames/gaming"));
+        for (const auto& refused : {"", "   ", "travel", "PROGRAMMING", "Current settings"}) {
+            QVERIFY(!prefs->validSessionProfileTitle("gaming", refused));
+            QVERIFY(!prefs->renameSessionProfile("gaming", refused));
+            QVERIFY(!prefs->createSessionProfile(refused, values));
+        }
+        QVERIFY(prefs->validSessionProfileTitle("gaming", "gaming"));
+        QVERIFY(!prefs->validSessionProfileTitle("", QString(41, 'a')));
+        auto invalid = values;
+        invalid["width"] = 0;
+        QVERIFY(!prefs->createSessionProfile("Broken", invalid));
+        QVERIFY(!prefs->renameSessionProfile("unknown", "Anything"));
+        QCOMPARE(keys().size(), 3);
+
+        QVERIFY(prefs->deleteSessionProfile("programming"));
+        QCOMPARE(prefs->sessionProfile(), custom);
+        QVERIFY(!prefs->selectSessionProfile("programming"));
+        QVERIFY(prefs->deleteSessionProfile(custom));
+        QVERIFY(!prefs->deleteSessionProfile(custom));
+        QVERIFY(prefs->sessionProfile().isEmpty());
+        QCOMPARE(prefs->width, 2560);
+        QCOMPARE(prefs->fps, 75);
+        QVERIFY(!QSettings().contains("sessionprofiles/" + custom));
+        QVERIFY(!QSettings().contains("sessionprofilenames/" + custom));
+        QVERIFY(prefs->deleteSessionProfile("gaming"));
+        QVERIFY(keys().isEmpty());
+        prefs->reload();
+        QCOMPARE(prefs->width, 2560);
+        QVERIFY(prefs->createSessionProfile("Programming", values));
+        QCOMPARE(keys(), QStringList({prefs->sessionProfile()}));
+    }
+
+    void corruptProfileListIsFiltered()
+    {
+        auto prefs = StreamingPreferences::get();
+        QSettings().setValue("sessionprofilelist", QStringList({"gaming", "../escape", "gaming", "", "abc123"}));
+        QSettings().setValue("sessionprofile", "../escape");
+        QCOMPARE(prefs->sessionProfiles().size(), 2);
+        QCOMPARE(prefs->sessionProfiles().last().toMap().value("name").toString(), QString("abc123"));
+        QVERIFY(prefs->sessionProfile().isEmpty());
+    }
+
     void detachedBasePreferences()
     {
         auto prefs = StreamingPreferences::get();
@@ -201,6 +287,11 @@ private slots:
         draft["width"] = 3840;
         QVERIFY(!prefs->saveSessionProfile("programming", draft));
         QVERIFY(!QSettings().value("sessionprofiles/programming").isValid());
+        QVERIFY(!prefs->createSessionProfile("Travel", draft));
+        QVERIFY(!prefs->renameSessionProfile("gaming", "Couch"));
+        QVERIFY(!prefs->deleteSessionProfile("gaming"));
+        QCOMPARE(prefs->sessionProfiles().size(), 2);
+        QCOMPARE(prefs->sessionProfileTitle("gaming"), QString("Gaming"));
         QCOMPARE(prefs->sessionPreferencesSnapshot(), original);
         QCOMPARE(prefs->createSessionPreferences()->sessionPreferencesSnapshot(), original);
     }

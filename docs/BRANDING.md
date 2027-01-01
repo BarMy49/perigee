@@ -295,7 +295,9 @@ for the early commands and limitations. Translation catalogs retain upstream con
 ## Milestone 6 verification (2026-11-10)
 
 Milestone 6 local settings use `sessionprofile` and `sessionprofiles/<name>` for
-the selected Programming/Gaming profile and its twelve video/audio/window fields.
+the selected profile and its twelve video/audio/window fields. `sessionprofilelist`
+holds the profile identifiers in order (`programming` and `gaming` when absent) and
+`sessionprofilenames/<identifier>` holds names given by the user.
 The same fields are also stored in the global settings while a profile is selected.
 Host records add `transferurl`, `useappuuid`, and cached app UUIDs. Import excludes
 these integration fields. SFTP URLs cannot contain credentials; profiles contain

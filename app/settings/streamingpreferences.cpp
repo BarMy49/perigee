@@ -9,6 +9,7 @@
 #include <QCoreApplication>
 #include <QLocale>
 #include <QReadWriteLock>
+#include <QUuid>
 #include <QtMath>
 
 #include <QtDebug>
@@ -64,21 +65,46 @@ static StreamingPreferences* s_GlobalPrefs;
 Q_GLOBAL_STATIC(QReadWriteLock, s_GlobalPrefsLock)
 
 namespace {
-bool validProfileName(const QString& name)
+constexpr int MaximumProfileNameLength = 40;
+
+QStringList storedProfiles(const QSettings& settings)
 {
-    return name == QLatin1String("programming") || name == QLatin1String("gaming");
+    if (!settings.contains("sessionprofilelist")) return {"programming", "gaming"};
+    static const QRegularExpression identifier("\\A[a-z0-9]{1,32}\\z");
+    QStringList profiles;
+    for (const auto& profile : settings.value("sessionprofilelist").toStringList()) {
+        if (identifier.match(profile).hasMatch() && !profiles.contains(profile)) profiles.append(profile);
+    }
+    return profiles;
 }
 
-bool storeProfileSetting(const QString& key, const QVariant& value)
+QString builtInProfileName(const QString& profile)
+{
+    if (profile == QLatin1String("programming")) return QCoreApplication::translate("SettingsView", "Programming");
+    if (profile == QLatin1String("gaming")) return QCoreApplication::translate("SettingsView", "Gaming");
+    return {};
+}
+
+bool storeProfileSettings(const QVariantMap& changes)
 {
     QSettings settings;
-    const bool existed = settings.contains(key);
-    const QVariant previous = settings.value(key);
-    settings.setValue(key, value);
+    QVariantMap previous;
+    const auto store = [&settings](const QString& key, const QVariant& value) {
+        if (value.isValid()) settings.setValue(key, value);
+        else settings.remove(key);
+    };
+    for (auto change = changes.cbegin(); change != changes.cend(); ++change) {
+        if (settings.contains(change.key())) {
+            const QVariant value = settings.value(change.key());
+            previous[change.key()] = value.isValid() ? value : QVariant(QStringList());
+        }
+        store(change.key(), change.value());
+    }
     settings.sync();
     if (settings.status() == QSettings::NoError) return true;
-    if (existed) settings.setValue(key, previous);
-    else settings.remove(key);
+    for (auto change = changes.cbegin(); change != changes.cend(); ++change) {
+        store(change.key(), previous.value(change.key()));
+    }
     settings.sync();
     return false;
 }
@@ -225,7 +251,7 @@ void StreamingPreferences::reload()
     }
 
     const QString profile = settings.value("sessionprofile").toString();
-    if (validProfileName(profile)) {
+    if (storedProfiles(settings).contains(profile)) {
         const QVariantMap values = settings.value("sessionprofiles/" + profile).toMap();
         if (validSessionProfile(values)) applySessionProfileValues(values);
     }
@@ -281,6 +307,7 @@ bool StreamingPreferences::retranslate()
     }
 
     emit localShortcutsChanged();
+    emit sessionProfilesChanged();
     return true;
 }
 
@@ -403,7 +430,7 @@ void StreamingPreferences::save()
 
     const QString profile = settings.value("sessionprofile").toString();
     const QVariantMap values = sessionPreferencesSnapshot();
-    if (validProfileName(profile) && validSessionProfile(values)) {
+    if (storedProfiles(settings).contains(profile) && validSessionProfile(values)) {
         settings.setValue("sessionprofiles/" + profile, values);
     }
 }
@@ -542,20 +569,93 @@ bool StreamingPreferences::validSessionProfile(const QVariantMap& values)
 
 QString StreamingPreferences::sessionProfile() const
 {
-    const auto name = QSettings().value("sessionprofile").toString();
-    return validProfileName(name) ? name : QString();
+    const QSettings settings;
+    const auto name = settings.value("sessionprofile").toString();
+    return storedProfiles(settings).contains(name) ? name : QString();
+}
+
+QVariantList StreamingPreferences::sessionProfiles() const
+{
+    QVariantList profiles;
+    for (const auto& profile : storedProfiles(QSettings())) {
+        profiles.append(QVariantMap{{"key", profile}, {"name", sessionProfileTitle(profile)}});
+    }
+    return profiles;
+}
+
+QString StreamingPreferences::sessionProfileTitle(QString name) const
+{
+    if (name.isEmpty()) return QCoreApplication::translate("SettingsView", "Current settings");
+    const QString title = QSettings().value("sessionprofilenames/" + name).toString();
+    if (!title.isEmpty()) return title;
+    const QString builtIn = builtInProfileName(name);
+    return builtIn.isEmpty() ? name : builtIn;
+}
+
+bool StreamingPreferences::validSessionProfileTitle(QString name, QString title) const
+{
+    title = title.simplified();
+    if (title.isEmpty() || title.size() > MaximumProfileNameLength) return false;
+    if (title.compare(sessionProfileTitle(QString()), Qt::CaseInsensitive) == 0) return false;
+    for (const auto& profile : storedProfiles(QSettings())) {
+        if (profile != name && title.compare(sessionProfileTitle(profile), Qt::CaseInsensitive) == 0) return false;
+    }
+    return true;
+}
+
+bool StreamingPreferences::createSessionProfile(QString title, QVariantMap values)
+{
+    if (!validSessionProfileTitle(QString(), title) || !validSessionProfile(values)) return false;
+    save();
+    const QString name = QUuid::createUuid().toString(QUuid::Id128);
+    if (!storeProfileSettings({{"sessionprofilelist", storedProfiles(QSettings()) << name},
+                               {"sessionprofilenames/" + name, title.simplified()},
+                               {"sessionprofiles/" + name, values},
+                               {"sessionprofile", name}})) return false;
+    applySessionProfileValues(values);
+    save();
+    emit sessionProfilesChanged();
+    emit sessionProfileChanged();
+    return true;
+}
+
+bool StreamingPreferences::renameSessionProfile(QString name, QString title)
+{
+    if (!storedProfiles(QSettings()).contains(name) || !validSessionProfileTitle(name, title)) return false;
+    title = title.simplified();
+    if (title == sessionProfileTitle(name)) return true;
+    const QVariant stored = title == builtInProfileName(name) ? QVariant() : QVariant(title);
+    if (!storeProfileSettings({{"sessionprofilenames/" + name, stored}})) return false;
+    emit sessionProfilesChanged();
+    return true;
+}
+
+bool StreamingPreferences::deleteSessionProfile(QString name)
+{
+    auto profiles = storedProfiles(QSettings());
+    if (!profiles.removeOne(name)) return false;
+    const bool selected = name == sessionProfile();
+    QVariantMap changes{{"sessionprofilelist", profiles},
+                        {"sessionprofilenames/" + name, QVariant()},
+                        {"sessionprofiles/" + name, QVariant()}};
+    if (selected) changes["sessionprofile"] = QString();
+    if (!storeProfileSettings(changes)) return false;
+    if (selected) save();
+    emit sessionProfilesChanged();
+    if (selected) emit sessionProfileChanged();
+    return true;
 }
 
 bool StreamingPreferences::selectSessionProfile(QString name)
 {
-    if (!name.isEmpty() && !validProfileName(name)) return false;
+    if (!name.isEmpty() && !storedProfiles(QSettings()).contains(name)) return false;
     save();
     QVariantMap values;
     if (!name.isEmpty()) {
         values = sessionProfileValues(name);
         if (!validSessionProfile(values)) return false;
     }
-    if (!storeProfileSetting("sessionprofile", name)) return false;
+    if (!storeProfileSettings({{"sessionprofile", name}})) return false;
     if (!values.isEmpty()) {
         applySessionProfileValues(values);
         save();
@@ -592,7 +692,7 @@ void StreamingPreferences::applySessionProfileValues(const QVariantMap& values)
 
 QVariantMap StreamingPreferences::sessionProfileDefaults(QString name) const
 {
-    if (!validProfileName(name)) return {};
+    if (!storedProfiles(QSettings()).contains(name)) return {};
     auto values = sessionPreferencesSnapshot();
     if (name == QLatin1String("programming")) {
         values["fps"] = 60;
@@ -606,7 +706,7 @@ QVariantMap StreamingPreferences::sessionProfileDefaults(QString name) const
 
 QVariantMap StreamingPreferences::sessionProfileValues(QString name) const
 {
-    if (!validProfileName(name)) return {};
+    if (!storedProfiles(QSettings()).contains(name)) return {};
     if (name == sessionProfile() && validSessionProfile(sessionPreferencesSnapshot())) return sessionPreferencesSnapshot();
     const QVariant stored = QSettings().value("sessionprofiles/" + name);
     if (stored.isValid() && validSessionProfile(stored.toMap())) return stored.toMap();
@@ -615,8 +715,8 @@ QVariantMap StreamingPreferences::sessionProfileValues(QString name) const
 
 bool StreamingPreferences::saveSessionProfile(QString name, QVariantMap values)
 {
-    if (!validProfileName(name) || !validSessionProfile(values)) return false;
-    if (!storeProfileSetting("sessionprofiles/" + name, values)) return false;
+    if (!storedProfiles(QSettings()).contains(name) || !validSessionProfile(values)) return false;
+    if (!storeProfileSettings({{"sessionprofiles/" + name, values}})) return false;
     if (name == sessionProfile()) {
         applySessionProfileValues(values);
         save();
