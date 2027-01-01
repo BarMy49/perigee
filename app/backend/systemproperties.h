@@ -2,14 +2,15 @@
 
 #include <QObject>
 #include <QRect>
+#include <QThread>
 
 #include "SDL_compat.h"
+
+class SystemPropertyQueryThread;
 
 class SystemProperties : public QObject
 {
     Q_OBJECT
-
-    friend class SystemPropertyQueryThread;
 
 public:
     SystemProperties();
@@ -50,11 +51,10 @@ signals:
     void maximumResolutionChanged();
     void supportsHdrChanged();
 
-private slots:
-    void updateDecoderProperties(bool hasHardwareAcceleration, bool rendererAlwaysFullScreen, QSize maximumResolution, bool supportsHdr);
-
 private:
-    QThread* systemPropertyQueryThread = nullptr;
+    void updateDecoderProperties();
+
+    SystemPropertyQueryThread* systemPropertyQueryThread = nullptr;
     SDL_Window* testWindow = nullptr;
 
     // Properties set by the constructor

@@ -258,6 +258,71 @@ private slots:
         QVERIFY(read(destination) == published);
     }
 
+    void importsServerIdentities()
+    {
+        const QString selfSigned = "spki-" + QString(64, 'a');
+        const QString authoritySigned = "ca-" + QString(64, 'b');
+        QTemporaryDir root;
+        const QString source = root.filePath("Moonlight.ini");
+        fixture(source);
+        {
+            QSettings settings(source, QSettings::IniFormat);
+            settings.setValue("hosts/size", 3);
+            settings.setValue("hosts/1/serverid", "");
+            host(settings, "hosts/2/");
+            settings.setValue("hosts/2/uuid", selfSigned);
+            settings.setValue("hosts/2/serverid", selfSigned);
+            host(settings, "hosts/3/");
+            settings.setValue("hosts/3/uuid", "87654321-1234-5678-90ab-1234567890ab");
+            settings.setValue("hosts/3/serverid", authoritySigned);
+        }
+        const QString destination = root.filePath("Perigee.ini");
+        const auto result = MoonlightImporter::importSettings(source, destination, false);
+        QVERIFY2(result.success, qPrintable(result.error));
+        QCOMPARE(result.hostCount, 3);
+        QSettings settings(destination, QSettings::IniFormat);
+        QVERIFY(settings.value("hosts/1/serverid").toString().isEmpty());
+        QCOMPARE(settings.value("hosts/2/uuid").toString(), selfSigned);
+        QCOMPARE(settings.value("hosts/2/serverid").toString(), selfSigned);
+        QCOMPARE(settings.value("hosts/3/uuid").toString(), QString("87654321-1234-5678-90ab-1234567890ab"));
+        QCOMPARE(settings.value("hosts/3/serverid").toString(), authoritySigned);
+    }
+
+    void rejectsRepeatedHostIds_data()
+    {
+        const QString serverId = "spki-" + QString(64, 'a');
+        QTest::addColumn<QString>("firstUuid");
+        QTest::addColumn<QString>("secondUuid");
+        QTest::addColumn<QString>("serverId");
+        QTest::newRow("same-uuid") << QString("12345678-1234-5678-90ab-1234567890ab")
+                                   << QString("{12345678-1234-5678-90AB-1234567890AB}") << QString();
+        QTest::newRow("same-server-id-as-uuid") << serverId << serverId << QString();
+        QTest::newRow("same-server-id") << QString("12345678-1234-5678-90ab-1234567890ab")
+                                        << QString("87654321-1234-5678-90ab-1234567890ab") << serverId;
+    }
+
+    void rejectsRepeatedHostIds()
+    {
+        QFETCH(QString, firstUuid);
+        QFETCH(QString, secondUuid);
+        QFETCH(QString, serverId);
+        QTemporaryDir root;
+        const QString source = root.filePath("Moonlight.ini");
+        fixture(source);
+        {
+            QSettings settings(source, QSettings::IniFormat);
+            settings.setValue("hosts/size", 2);
+            host(settings, "hosts/2/");
+            settings.setValue("hosts/1/uuid", firstUuid);
+            settings.setValue("hosts/2/uuid", secondUuid);
+            settings.setValue("hosts/1/serverid", serverId);
+            settings.setValue("hosts/2/serverid", serverId);
+        }
+        const QString destination = root.filePath("Perigee.ini");
+        QVERIFY(!MoonlightImporter::importSettings(source, destination, false).success);
+        QVERIFY(!QFileInfo::exists(destination));
+    }
+
     void backupPrecedence()
     {
         QTemporaryDir root;
@@ -293,6 +358,8 @@ private slots:
         QTest::newRow("bad-host-count") << QString("hosts/size") << QVariant(-1) << false;
         QTest::newRow("bad-backup-count") << QString("hostsbackup/size") << QVariant("x") << false;
         QTest::newRow("bad-uuid") << QString("hosts/1/uuid") << QVariant("not-uuid") << false;
+        QTest::newRow("bad-server-id-as-uuid") << QString("hosts/1/uuid") << QVariant("spki-" + QString(63, 'a')) << false;
+        QTest::newRow("bad-server-id") << QString("hosts/1/serverid") << QVariant("other-" + QString(64, 'a')) << false;
         QTest::newRow("bad-pin") << QString("hosts/1/srvcert") << QVariant(QByteArray("invalid PEM")) << false;
         QTest::newRow("bad-port") << QString("hosts/1/localport") << QVariant(65536) << false;
         QTest::newRow("bad-address") << QString("hosts/1/localaddress") << QVariant("https://invalid/") << false;

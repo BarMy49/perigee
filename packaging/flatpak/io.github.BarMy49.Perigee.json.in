@@ -182,13 +182,13 @@
       "buildsystem": "simple",
       "build-commands": [
         "test \"$(qmake -query QT_VERSION | cut -d. -f1)\" = 6",
-        "pkg-config --exists openssl sdl2 SDL2_ttf opus libavcodec libavutil libswscale libplacebo libva libdrm wayland-client x11",
+        "pkg-config --exists expat openssl sdl2 SDL2_ttf opus libavcodec libavutil libswscale libplacebo libva libdrm wayland-client x11",
         "mkdir -p perigee-build",
         "cd perigee-build && qmake ../moonlight-qt.pro PREFIX=/app QMAKE_RPATHDIR=/app/lib",
         "cd perigee-build && make -j${FLATPAK_BUILDER_N_JOBS:-1} release",
         "cd perigee-build/app && make -f Makefile.Release install",
         "install -Dm644 SOURCE_SNAPSHOT.json /app/share/doc/perigee/SOURCE_SNAPSHOT.json",
-        "for entry in LICENSE packaging/rpm/ModeSeven-README moonlight-common-c/moonlight-common-c/LICENSE.txt moonlight-common-c/moonlight-common-c/enet/LICENSE moonlight-common-c/moonlight-common-c/nanors/LICENSE qmdnsengine/qmdnsengine/LICENSE.txt h264bitstream/LICENSE app/SDL_GameControllerDB/LICENSE; do install -Dm644 \"$entry\" \"/app/share/licenses/perigee/$entry\"; done",
+        "for entry in LICENSE packaging/rpm/ModeSeven-README moonlight-common-c/moonlight-common-c/LICENSE.txt moonlight-common-c/moonlight-common-c/enet/LICENSE moonlight-common-c/moonlight-common-c/nanors/LICENSE qmdnsengine/qmdnsengine/LICENSE.txt mini-sps-patcher/mini-sps-patcher/LICENSE mini-sps-patcher/mini-sps-patcher/h264bitstream/LICENSE app/SDL_GameControllerDB/LICENSE; do install -Dm644 \"$entry\" \"/app/share/licenses/perigee/$entry\"; done",
         "desktop-file-validate /app/share/applications/io.github.BarMy49.Perigee.desktop",
         "appstreamcli validate --no-net /app/share/metainfo/io.github.BarMy49.Perigee.metainfo.xml"
       ],

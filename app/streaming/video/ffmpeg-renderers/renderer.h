@@ -7,6 +7,12 @@
 #include "streaming/video/decoder.h"
 #include "streaming/video/overlaymanager.h"
 
+#ifdef HAVE_EGL
+#include <QString>
+#include <QStringList>
+#include <unistd.h>
+#endif
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavutil/pixdesc.h>
@@ -125,8 +131,13 @@ public:
     EGLExtensions(EGLDisplay dpy);
     ~EGLExtensions() {}
     bool isSupported(const QString &extension) const;
+    bool versionAtLeast(int major, int minor) const;
+    int getMajorVersion() const;
+    int getMinorVersion() const;
 private:
     const QStringList m_Extensions;
+    int m_MajorVersion;
+    int m_MinorVersion;
 };
 
 #endif
@@ -135,7 +146,7 @@ private:
 #define RENDERER_ATTRIBUTE_1080P_MAX 0x02
 #define RENDERER_ATTRIBUTE_HDR_SUPPORT 0x04
 #define RENDERER_ATTRIBUTE_NO_BUFFERING 0x08
-#define RENDERER_ATTRIBUTE_FORCE_PACING 0x10
+#define RENDERER_ATTRIBUTE_SELF_PACING 0x10
 
 class IFFmpegRenderer : public Overlay::IOverlayRenderer {
 public:
@@ -202,9 +213,19 @@ public:
 
     // Called for threaded renderers to allow them to wait prior to us latching
     // the next frame for rendering (as opposed to waiting on buffer swap with
-    // an older frame already queued for display).
-    virtual void waitToRender() {
+    // an older frame already queued for display). Returns false if the renderer
+    // is not yet ready to render and Pacer should retry waiting; implementations
+    // returning false must block or throttle before returning to avoid busy-spinning.
+    virtual bool waitToRender() {
         // Don't wait by default
+        return true;
+    }
+
+    // Called by Pacer under the render lock around renderFrame() with the
+    // LiGetMicroseconds() enqueue timestamp of the oldest frame dropped from
+    // the render queue before dequeuing (or 0 if no older frames were dropped).
+    void notifyRenderQueueBacklog(uint64_t oldestQueuedFrameUs) {
+        m_OldestQueuedFrameUs = oldestQueuedFrameUs;
     }
 
     // Called on the same thread as renderFrame() during destruction of the renderer
@@ -381,7 +402,10 @@ public:
         return formatDesc->comp[0].depth;
     }
 
-    void getFramePremultipliedCscConstants(const AVFrame* frame, std::array<float, 9> &cscMatrix, std::array<float, 3> &offsets) {
+    void getFramePremultipliedCscConstants(const AVFrame* frame,
+                                           std::array<float, 9> &cscMatrix,
+                                           std::array<float, 3> &offsets,
+                                           double bitnessScaleFactor = 1.0) {
         static const std::array<float, 9> k_CscMatrix_Bt601 = {
             1.0f, 1.0f, 1.0f,
             0.0f, -0.3441f, 1.7720f,
@@ -398,20 +422,22 @@ public:
             1.4746f, -0.5714f, 0.0f,
         };
 
+        SDL_assert(bitnessScaleFactor > 0.0);
+
         bool fullRange = isFrameFullRange(frame);
         int bitsPerChannel = getFrameBitsPerChannel(frame);
         int channelRange = (1 << bitsPerChannel);
         double yMin = (fullRange ? 0 : (16 << (bitsPerChannel - 8)));
         double yMax = (fullRange ? (channelRange - 1) : (235 << (bitsPerChannel - 8)));
-        double yScale = (channelRange - 1) / (yMax - yMin);
+        double yScale = ((channelRange - 1) / (yMax - yMin)) * bitnessScaleFactor;
         double uvMin = (fullRange ? 0 : (16 << (bitsPerChannel - 8)));
         double uvMax = (fullRange ? (channelRange - 1) : (240 << (bitsPerChannel - 8)));
-        double uvScale = (channelRange - 1) / (uvMax - uvMin);
+        double uvScale = ((channelRange - 1) / (uvMax - uvMin)) * bitnessScaleFactor;
 
         // Calculate YUV offsets
-        offsets[0] = yMin / (double)(channelRange - 1);
-        offsets[1] = (channelRange / 2) / (double)(channelRange - 1);
-        offsets[2] = (channelRange / 2) / (double)(channelRange - 1);
+        offsets[0] = (yMin / (double)(channelRange - 1)) / bitnessScaleFactor;
+        offsets[1] = ((channelRange / 2) / (double)(channelRange - 1)) / bitnessScaleFactor;
+        offsets[2] = ((channelRange / 2) / (double)(channelRange - 1)) / bitnessScaleFactor;
 
         // Start with the standard full range color matrix
         switch (getFrameColorspace(frame)) {
@@ -556,11 +582,26 @@ public:
 #endif
 
 protected:
+    uint64_t getOldestQueuedFrameUs() const {
+        return m_OldestQueuedFrameUs;
+    }
+
+    // Returns the queue delay in microseconds for frame at nowUs, accounting for
+    // any older frames Pacer dropped from the render queue before dequeuing it.
+    uint64_t getFrameQueueDelayUs(const AVFrame* frame, uint64_t nowUs) const {
+        uint64_t enqueueTimeUs = (frame->pkt_dts > 0) ? (uint64_t)frame->pkt_dts : 0;
+        if (m_OldestQueuedFrameUs > 0 && (enqueueTimeUs == 0 || m_OldestQueuedFrameUs < enqueueTimeUs)) {
+            enqueueTimeUs = m_OldestQueuedFrameUs;
+        }
+        return (enqueueTimeUs > 0 && nowUs > enqueueTimeUs) ? (nowUs - enqueueTimeUs) : 0;
+    }
+
     InitFailureReason m_InitFailureReason = InitFailureReason::Unknown;
 
 private:
     RendererType m_Type;
     SDL_mutex* m_RenderLock;
+    uint64_t m_OldestQueuedFrameUs = 0;
 
     // Properties watched by hasFrameFormatChanged()
     int m_LastFrameWidth = 0;

@@ -44,7 +44,8 @@ for entry in LICENSE packaging/rpm/ModeSeven-README \
     moonlight-common-c/moonlight-common-c/LICENSE.txt \
     moonlight-common-c/moonlight-common-c/enet/LICENSE \
     moonlight-common-c/moonlight-common-c/nanors/LICENSE \
-    qmdnsengine/qmdnsengine/LICENSE.txt h264bitstream/LICENSE app/SDL_GameControllerDB/LICENSE; do
+    qmdnsengine/qmdnsengine/LICENSE.txt mini-sps-patcher/mini-sps-patcher/LICENSE \
+    mini-sps-patcher/mini-sps-patcher/h264bitstream/LICENSE app/SDL_GameControllerDB/LICENSE; do
     install -Dm644 "$SOURCE_ROOT/$entry" "$DEPLOY_FOLDER/usr/share/licenses/perigee/$entry"
 done
 cp -a "$SOURCE_ROOT/packaging/appimage/runtime" \

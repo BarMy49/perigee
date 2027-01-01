@@ -1,11 +1,13 @@
 #pragma once
 
+#include <QByteArray>
+#include <QHash>
+#include <QMutex>
 #include <QString>
 #include <QStringList>
-#include <QHash>
+
 #include <atomic>
-#include <mutex>
-#include <QReadWriteLock>
+#include <string>
 
 #include "SDL_compat.h"
 #include <SDL_ttf.h>
@@ -35,10 +37,8 @@ public:
     ~OverlayManager();
 
     bool isOverlayEnabled(OverlayType type);
-    char* getOverlayText(OverlayType type);
+    std::string getOverlayText(OverlayType type);
     void updateOverlayText(OverlayType type, const char* text);
-    int getOverlayMaxTextLength();
-    void setOverlayTextUpdated(OverlayType type);
     void setOverlayState(OverlayType type, bool enabled);
     SDL_Color getOverlayColor(OverlayType type);
     int getOverlayFontSize(OverlayType type);
@@ -55,23 +55,24 @@ public:
     int notificationTimeout(int maximum, Uint32 now = SDL_GetTicks());
 
 private:
-    void notifyOverlayUpdated(OverlayType type);
+    bool isNoticeShownLocked(OverlayType type) const;
+    const char* getOverlayTextLocked(OverlayType type) const;
+    void notifyOverlayUpdatedLocked(OverlayType type);
     SDL_Surface* RenderTextOutlinedWrapped(TTF_Font* font, const char* text, SDL_Color textColor, SDL_Color outlineColor, int outlineWidth, int wrapWidth);
 
     struct {
-        bool enabled;
-        int fontSize;
-        SDL_Color color;
-        char text[1024];
+        std::atomic<bool> enabled {false};
+        int fontSize = 0;
+        SDL_Color color = {};
+        char text[1024] = {};
 
-        TTF_Font* font;
-        SDL_Surface* surface;
+        TTF_Font* font = nullptr;
+        SDL_Surface* surface = nullptr;
     } m_Overlays[OverlayMax];
     IOverlayRenderer* m_Renderer;
     QByteArray m_FontData;
-    std::recursive_mutex m_NotificationMutex;
-    std::atomic<bool> m_NotificationActive{false};
-    std::atomic<bool> m_CommandPanelActive{false};
+    std::atomic<bool> m_NotificationActive {false};
+    std::atomic<bool> m_CommandPanelActive {false};
     char m_CommandPanelText[1024] = {};
     CommandPanel m_CommandPanel;
     qreal m_CommandPanelScale = 1;
@@ -79,7 +80,10 @@ private:
     Uint32 m_NotificationDeadline = 0;
     char m_NotificationText[1024] = {};
     QHash<QString, SDL_Surface*> m_NotificationSurfaces;
-    QReadWriteLock m_OverlayRendererLock;
+
+    // Not recursive, and held while the renderer is notified. Renderers may only
+    // call isOverlayEnabled() and getUpdatedOverlaySurface() from that callback.
+    QMutex m_OverlayLock;
 };
 
 }

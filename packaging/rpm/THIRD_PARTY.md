@@ -12,12 +12,13 @@ The native binary statically incorporates:
 - ENet inside Common C: MIT; enet/LICENSE.
 - nanors inside Common C: MIT, copyright Joseph Calderon; nanors/LICENSE.
 - qmdnsengine: MIT, copyright Nathan Osman; LICENSE.txt.
-- h264bitstream: LGPL-2.1-or-later; LICENSE and source copyright notices.
+- mini-sps-patcher, including its trimmed h264bitstream: LGPL-2.1-or-later;
+  LICENSE, h264bitstream/LICENSE and source copyright notices.
 - SDL_GameControllerDB data: Zlib, copyright Sam Lantinga; LICENSE.
 
 License texts retain their source-relative names under
-/usr/share/licenses/perigee. System Qt, SDL, FFmpeg, OpenSSL, Opus, VA-API,
-VDPAU, libplacebo, DRM, Wayland and X11 libraries are dynamically linked and
+/usr/share/licenses/perigee. System Qt, SDL, FFmpeg, OpenSSL, Expat, Opus,
+VA-API, VDPAU, libplacebo, DRM, Wayland and X11 libraries are dynamically linked and
 remain owned by their system packages. Those packages supply their own notices.
 No codec patent clearance or compatibility with every FFmpeg build is asserted.
 

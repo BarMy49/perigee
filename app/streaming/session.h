@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include <QSemaphore>
 #include <memory>
 #include <optional>
@@ -8,6 +10,7 @@
 
 #include <Limelight.h>
 #include <opus_multistream.h>
+#include "backend/nvcomputer.h"
 #include "settings/streamingpreferences.h"
 #include "input/input.h"
 #include "video/decoder.h"
@@ -16,84 +19,6 @@
 
 class SessionServices;
 class ClipboardSync;
-
-class SupportedVideoFormatList : public QList<int>
-{
-public:
-    operator int() const
-    {
-        int value = 0;
-
-        for (const int v : *this) {
-            value |= v;
-        }
-
-        return value;
-    }
-
-    void
-    removeByMask(int mask)
-    {
-        int i = 0;
-        while (i < this->length()) {
-            if (this->value(i) & mask) {
-                this->removeAt(i);
-            }
-            else {
-                i++;
-            }
-        }
-    }
-
-    void
-    deprioritizeByMask(int mask)
-    {
-        QList<int> deprioritizedList;
-
-        int i = 0;
-        while (i < this->length()) {
-            if (this->value(i) & mask) {
-                deprioritizedList.append(this->takeAt(i));
-            }
-            else {
-                i++;
-            }
-        }
-
-        this->append(std::move(deprioritizedList));
-    }
-
-    int maskByServerCodecModes(int serverCodecModes)
-    {
-        int mask = 0;
-
-        const QMap<int, int> mapping = {
-            {SCM_H264, VIDEO_FORMAT_H264},
-            {SCM_H264_HIGH8_444, VIDEO_FORMAT_H264_HIGH8_444},
-            {SCM_HEVC, VIDEO_FORMAT_H265},
-            {SCM_HEVC_MAIN10, VIDEO_FORMAT_H265_MAIN10},
-            {SCM_HEVC_REXT8_444, VIDEO_FORMAT_H265_REXT8_444},
-            {SCM_HEVC_REXT10_444, VIDEO_FORMAT_H265_REXT10_444},
-            {SCM_AV1_MAIN8, VIDEO_FORMAT_AV1_MAIN8},
-            {SCM_AV1_MAIN10, VIDEO_FORMAT_AV1_MAIN10},
-            {SCM_AV1_HIGH8_444, VIDEO_FORMAT_AV1_HIGH8_444},
-            {SCM_AV1_HIGH10_444, VIDEO_FORMAT_AV1_HIGH10_444},
-        };
-
-        for (QMap<int, int>::const_iterator it = mapping.cbegin(); it != mapping.cend(); ++it) {
-            if (serverCodecModes & it.key()) {
-                mask |= it.value();
-                serverCodecModes &= ~it.key();
-            }
-        }
-
-        // Make sure nobody forgets to update this for new SCM values
-        SDL_assert(serverCodecModes == 0);
-
-        int val = *this;
-        return val & mask;
-    }
-};
 
 class Session : public QObject
 {
@@ -105,7 +30,7 @@ class Session : public QObject
     friend class AsyncConnectionStartThread;
 
 public:
-    explicit Session(NvComputer* computer, NvApp& app, StreamingPreferences *preferences = nullptr);
+    explicit Session(QSharedPointer<NvComputer> computer, NvApp& app, StreamingPreferences *preferences = nullptr);
     virtual ~Session();
 
     Q_INVOKABLE bool initialize(QQuickWindow* qtWindow);
@@ -147,21 +72,20 @@ signals:
 
     void sessionFinished(int portTestResult);
 
-    // Emitted after sessionFinished() when the session is ready to be destroyed
-    void readyForDeletion();
-
     void launchWarningsChanged();
 
 private:
     void exec();
+
+    void handleConnectionTerminated(int errorCode);
+
+    void dispatchDeferredCleanup();
 
     bool startConnectionAsync();
 
     bool validateLaunch(SDL_Window* testWindow);
 
     void emitLaunchWarning(QString text);
-
-    bool populateDecoderProperties(SDL_Window* window);
 
     IAudioRenderer* createAudioRenderer(const POPUS_MULTISTREAM_CONFIGURATION opusConfig);
 
@@ -171,7 +95,8 @@ private:
 
     int getAudioRendererCapabilities(int audioConfiguration);
 
-    void getWindowDimensions(int& x, int& y,
+    void getWindowDimensions(int desiredWidth, int desiredHeight, bool onlyPixelPerfect,
+                             int& x, int& y,
                              int& width, int& height);
 
     void toggleFullscreen();
@@ -179,17 +104,6 @@ private:
     void notifyMouseEmulationMode(bool enabled);
 
     void updateOptimalWindowDisplayMode();
-
-    enum class DecoderAvailability {
-        None,
-        Software,
-        Hardware
-    };
-
-    static
-    DecoderAvailability getDecoderAvailability(SDL_Window* window,
-                                               StreamingPreferences::VideoDecoderSelection vds,
-                                               int videoFormat, int width, int height, int frameRate);
 
     static
     bool chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
@@ -207,9 +121,6 @@ private:
 
     static
     void clConnectionTerminated(int errorCode);
-
-    static
-    void clLogMessage(const char* format, ...);
 
     static
     void clRumble(unsigned short controllerNumber, unsigned short lowFreqMotor, unsigned short highFreqMotor);
@@ -255,11 +166,10 @@ private:
     std::unique_ptr<StreamingPreferences> m_SessionPreferences;
     StreamingPreferences* m_Preferences;
     bool m_IsFullScreen;
-    SupportedVideoFormatList m_SupportedVideoFormats; // Sorted in order of descending priority
     STREAM_CONFIGURATION m_StreamConfig;
     DECODER_RENDERER_CALLBACKS m_VideoCallbacks;
     AUDIO_RENDERER_CALLBACKS m_AudioCallbacks;
-    NvComputer* m_Computer;
+    QSharedPointer<NvComputer> m_Computer;
     NvApp m_App;
     std::unique_ptr<SessionServices> m_Services;
     std::unique_ptr<ClipboardSync> m_Clipboard;
@@ -272,10 +182,11 @@ private:
     SDL_Window* m_Window;
     IVideoDecoder* m_VideoDecoder;
     SDL_mutex* m_DecoderLock;
-    bool m_AudioMuted;
+    std::atomic<bool> m_AudioMuted;
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;
     bool m_UnexpectedTermination;
+    int m_TerminationErrorCode;
     SdlInputHandler* m_InputHandler;
     int m_MouseEmulationRefCount;
     int m_FlushingWindowEventsRef;

@@ -29,12 +29,13 @@ and [decisions](DECISIONS.md) for design tradeoffs.
 
 Build: `moonlight-qt.pro` orchestrates the application and dependency qmake projects;
 `app/app.pro` selects C++17 and Qt core/quick/network/quickcontrols2/svg. Linux uses
-pkg-config for SDL, OpenSSL, Opus, FFmpeg, and optional platform/rendering libraries.
+pkg-config for SDL, OpenSSL, Expat, Opus, FFmpeg, and optional platform/rendering libraries.
 `globaldefs.pri` provides shared build flags. Preserve this arrangement.
 
-The three top-level submodules are Common C, qmdnsengine, and SDL_GameControllerDB.
-Common C also pins ENet and nanors. The current h264bitstream code is in-tree.
-Exact pins and a source catalog are in [repository analysis](REPOSITORY_ANALYSIS.md).
+The four top-level submodules are Common C, qmdnsengine, mini-sps-patcher, and
+SDL_GameControllerDB. Common C also pins ENet and nanors. mini-sps-patcher carries
+a trimmed h264bitstream. Current pins are in
+[upstream maintenance](UPSTREAM_MAINTENANCE.md); the original pins and a source catalog are in [repository analysis](REPOSITORY_ANALYSIS.md).
 
 ```mermaid
 flowchart TD

@@ -23,7 +23,7 @@ class AppFavoritesTest : public QObject
 
     std::unique_ptr<ComputerManager> m_Manager;
     std::unique_ptr<AppModel> m_Model;
-    NvComputer* m_Host = nullptr;
+    QSharedPointer<NvComputer> m_Host;
 
     int role(const QByteArray& name) const
     {
@@ -43,7 +43,7 @@ class AppFavoritesTest : public QObject
     {
         m_Manager = std::make_unique<ComputerManager>(nullptr);
         g_FixtureManager = m_Manager.get();
-        for (NvComputer* host : m_Manager->getComputers()) {
+        for (const QSharedPointer<NvComputer>& host : m_Manager->getComputers()) {
             host->state = NvComputer::CS_ONLINE;
             host->pairState = NvComputer::PS_PAIRED;
             const QString directory = Path::getBoxArtCacheDir() + "/" + host->uuid;
@@ -56,7 +56,7 @@ class AppFavoritesTest : public QObject
         }
         m_Host = m_Manager->getComputers().first();
         m_Model = std::make_unique<AppModel>();
-        m_Model->initialize(m_Manager.get(), 0, false);
+        m_Model->initialize(m_Manager.get(), m_Host->uuid, false);
         new QAbstractItemModelTester(m_Model.get(), QAbstractItemModelTester::FailureReportingMode::QtTest, m_Model.get());
     }
 
@@ -185,7 +185,7 @@ private slots:
         m_Model->setAppFavorite(4, true);
         QCOMPARE(ids(), QList<int>({1, 2, 3}));
         AppModel allApps;
-        allApps.initialize(m_Manager.get(), 0, true);
+        allApps.initialize(m_Manager.get(), m_Host->uuid, true);
         QCOMPARE(allApps.rowCount(QModelIndex()), 4);
         QCOMPARE(allApps.data(allApps.index(0), role("appid")).toInt(), 4);
         QVERIFY(allApps.data(allApps.index(0), role("favorite")).toBool());
@@ -231,7 +231,7 @@ private slots:
         m_Model->setAppFavorite(3, true);
         QSignalSpy changes(m_Model.get(), &QAbstractItemModel::dataChanged);
         QVERIFY(QMetaObject::invokeMethod(m_Model.get(), "handleBoxArtLoaded", Qt::DirectConnection,
-            Q_ARG(NvComputer*, m_Host), Q_ARG(NvApp, pending), Q_ARG(QUrl, QUrl("file:///synthetic.png"))));
+            Q_ARG(QSharedPointer<NvComputer>, m_Host), Q_ARG(NvApp, pending), Q_ARG(QUrl, QUrl("file:///synthetic.png"))));
         QCOMPARE(changes.count(), 1);
         QCOMPARE(changes.first().at(0).value<QModelIndex>().row(), 0);
         QCOMPARE(changes.first().at(2).value<QList<int>>(), QList<int>({role("boxart")}));

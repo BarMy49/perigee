@@ -6,9 +6,10 @@
 #include "streaming/session.h"
 #include "streaming/streamutils.h"
 
-#include <QDir>
-
 #include <Limelight.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <SDL_syswm.h>
@@ -54,8 +55,7 @@ EGLRenderer::EGLRenderer(IFFmpegRenderer *backendRenderer)
         m_EGLDisplay(EGL_NO_DISPLAY),
         m_Textures{0},
         m_OverlayTextures{0},
-        m_OverlayVBOs{0},
-        m_OverlayVAOs{0},
+        m_OverlayRects{},
         m_OverlayHasValidData{},
         m_ShaderProgram(0),
         m_OverlayShaderProgram(0),
@@ -65,6 +65,8 @@ EGLRenderer::EGLRenderer(IFFmpegRenderer *backendRenderer)
         m_VideoVAO(0),
         m_VideoVBO(0),
         m_BlockingSwapBuffers(false),
+        m_LastDrawableWidth(0),
+        m_LastDrawableHeight(0),
         m_LastRenderSync(EGL_NO_SYNC),
         m_glEGLImageTargetTexture2DOES(nullptr),
         m_glGenVertexArraysOES(nullptr),
@@ -105,10 +107,6 @@ EGLRenderer::~EGLRenderer()
         glDeleteTextures(EGL_MAX_PLANES, m_Textures);
 
         glDeleteTextures(Overlay::OverlayMax, m_OverlayTextures);
-        glDeleteBuffers(Overlay::OverlayMax, m_OverlayVBOs);
-        if (m_glDeleteVertexArraysOES) {
-            m_glDeleteVertexArraysOES(Overlay::OverlayMax, m_OverlayVAOs);
-        }
 
         SDL_GL_DeleteContext(m_Context);
     }
@@ -138,6 +136,11 @@ void EGLRenderer::notifyOverlayUpdated(Overlay::OverlayType type)
 
 bool EGLRenderer::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info)
 {
+    // Ensure we issue a glClear() after a size change to clear the backbuffer
+    if (info->stateChangeFlags & WINDOW_STATE_CHANGE_SIZE) {
+        m_LastDrawableWidth = m_LastDrawableHeight = 0;
+    }
+
     // We can transparently handle size and display changes
     return !(info->stateChangeFlags & ~(WINDOW_STATE_CHANGE_SIZE | WINDOW_STATE_CHANGE_DISPLAY));
 }
@@ -156,6 +159,8 @@ AVPixelFormat EGLRenderer::getPreferredPixelFormat(int videoFormat)
 
 void EGLRenderer::renderOverlay(Overlay::OverlayType type, int viewportWidth, int viewportHeight)
 {
+    Q_UNUSED(viewportWidth);
+
     // Do nothing if this overlay is disabled
     if (!Session::get()->getOverlayManager().isOverlayEnabled(type)) {
         return;
@@ -202,46 +207,18 @@ void EGLRenderer::renderOverlay(Overlay::OverlayType type, int viewportWidth, in
             glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, 0);
         }
 
-        SDL_FRect overlayRect;
-
-        // These overlay positions differ from the other renderers because OpenGL
-        // places the origin in the lower-left corner instead of the upper-left.
-        if (type == Overlay::OverlayStatusUpdate) {
-            // Bottom Left
-            overlayRect.x = 0;
-            overlayRect.y = 0;
-        }
-        else if (type == Overlay::OverlayDebug) {
-            // Top left
-            overlayRect.x = 0;
-            overlayRect.y = viewportHeight - newSurface->h;
-        } else {
-            SDL_assert(false);
-        }
-
-        overlayRect.w = newSurface->w;
-        overlayRect.h = newSurface->h;
+        m_OverlayRects[type].w = newSurface->w;
+        m_OverlayRects[type].h = newSurface->h;
 
         SDL_FreeSurface(newSurface);
 
-        // Convert screen space to normalized device coordinates
-        StreamUtils::screenSpaceToNormalizedDeviceCoords(&overlayRect, viewportWidth, viewportHeight);
-
-        VERTEX verts[] =
-        {
-            {overlayRect.x + overlayRect.w, overlayRect.y + overlayRect.h, 1.0f, 0.0f},
-            {overlayRect.x, overlayRect.y + overlayRect.h, 0.0f, 0.0f},
-            {overlayRect.x, overlayRect.y, 0.0f, 1.0f},
-            {overlayRect.x, overlayRect.y, 0.0f, 1.0f},
-            {overlayRect.x + overlayRect.w, overlayRect.y, 1.0f, 1.0f},
-            {overlayRect.x + overlayRect.w, overlayRect.y + overlayRect.h, 1.0f, 0.0f}
-        };
-
-        // Update the VBO for this overlay (already bound to a VAO)
-        glBindBuffer(GL_ARRAY_BUFFER, m_OverlayVBOs[type]);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
-
         SDL_AtomicSet(&m_OverlayHasValidData[type], 1);
+
+        // Re-check in case the overlay was disabled while we were uploading it
+        if (!Session::get()->getOverlayManager().isOverlayEnabled(type)) {
+            SDL_AtomicSet(&m_OverlayHasValidData[type], 0);
+            return;
+        }
     }
 
     if (!SDL_AtomicGet(&m_OverlayHasValidData[type])) {
@@ -249,8 +226,24 @@ void EGLRenderer::renderOverlay(Overlay::OverlayType type, int viewportWidth, in
         return;
     }
 
-    // Adjust the viewport to the whole window before rendering the overlays
-    glViewport(0, 0, viewportWidth, viewportHeight);
+    // These overlay positions differ from the other renderers because OpenGL
+    // places the origin in the lower-left corner instead of the upper-left.
+    if (type == Overlay::OverlayStatusUpdate) {
+        // Bottom Left
+        m_OverlayRects[type].x = 0;
+        m_OverlayRects[type].y = SDL_min(0, viewportHeight - m_OverlayRects[type].h);
+    }
+    else if (type == Overlay::OverlayDebug) {
+        // Top left
+        m_OverlayRects[type].x = 0;
+        m_OverlayRects[type].y = viewportHeight - m_OverlayRects[type].h;
+    }
+    else {
+        SDL_assert(false);
+        return;
+    }
+
+    glViewport(m_OverlayRects[type].x, m_OverlayRects[type].y, m_OverlayRects[type].w, m_OverlayRects[type].h);
 
     glUseProgram(m_OverlayShaderProgram);
 
@@ -261,7 +254,7 @@ void EGLRenderer::renderOverlay(Overlay::OverlayType type, int viewportWidth, in
     glEnable(GL_BLEND);
 
     // Draw the overlay
-    m_glBindVertexArrayOES(m_OverlayVAOs[type]);
+    m_glBindVertexArrayOES(m_VideoVAO);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     m_glBindVertexArrayOES(0);
 
@@ -385,6 +378,8 @@ bool EGLRenderer::compileShaders() {
 
     m_OverlayShaderProgram = compileShader("egl.vert", "egl_overlay.frag");
     if (!m_OverlayShaderProgram) {
+        glDeleteProgram(m_ShaderProgram);
+        m_ShaderProgram = 0;
         return false;
     }
 
@@ -502,8 +497,13 @@ bool EGLRenderer::initialize(PDECODER_PARAMETERS params)
                     r, g, b, a);
     }
 
-    SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &m_GlesMajorVersion);
-    SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &m_GlesMinorVersion);
+    // Parse the actual driver GLES version from GL_VERSION rather than relying solely
+    // on SDL_GL_GetAttribute(), which reports the requested context version (2.0).
+    const char* glVersion = (const char*)glGetString(GL_VERSION);
+    if (glVersion == nullptr || SDL_sscanf(glVersion, "OpenGL ES %d.%d", &m_GlesMajorVersion, &m_GlesMinorVersion) != 2) {
+        SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &m_GlesMajorVersion);
+        SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &m_GlesMinorVersion);
+    }
 
     // We can use GL_UNPACK_ROW_LENGTH for a more optimized upload of non-tightly-packed textures
     m_HasExtUnpackSubimage = SDL_GL_ExtensionSupported("GL_EXT_unpack_subimage");
@@ -515,36 +515,42 @@ bool EGLRenderer::initialize(PDECODER_PARAMETERS params)
     }
 
     const EGLExtensions eglExtensions(m_EGLDisplay);
-    if (!eglExtensions.isSupported("EGL_KHR_image_base") &&
-        !eglExtensions.isSupported("EGL_KHR_image")) {
-        EGL_LOG(Error, "EGL_KHR_image unsupported");
-        return false;
-    }
-    else if (!SDL_GL_ExtensionSupported("GL_OES_EGL_image")) {
-        EGL_LOG(Error, "GL_OES_EGL_image unsupported");
+    EGL_LOG(Info,
+            "Using OpenGL ES %d.%d on EGL %d.%d",
+            m_GlesMajorVersion,
+            m_GlesMinorVersion,
+            eglExtensions.getMajorVersion(),
+            eglExtensions.getMinorVersion());
+
+    if (!SDL_GL_ExtensionSupported("GL_OES_EGL_image_external")) {
+        EGL_LOG(Error, "GL_OES_EGL_image_external unsupported");
         return false;
     }
 
-    if (!m_Backend->initializeEGL(this, m_EGLDisplay, eglExtensions))
-        return false;
-
-    if (!(m_glEGLImageTargetTexture2DOES = (typeof(m_glEGLImageTargetTexture2DOES))eglGetProcAddress("glEGLImageTargetTexture2DOES"))) {
+    if (!(m_glEGLImageTargetTexture2DOES = (typeof(m_glEGLImageTargetTexture2DOES))SDL_GL_GetProcAddress("glEGLImageTargetTexture2DOES"))) {
         EGL_LOG(Error,
                 "EGL: cannot retrieve `glEGLImageTargetTexture2DOES` address");
         return false;
     }
 
-    // Vertex arrays are an extension on OpenGL ES 2.0
-    if (SDL_GL_ExtensionSupported("GL_OES_vertex_array_object")) {
-        m_glGenVertexArraysOES = (typeof(m_glGenVertexArraysOES))eglGetProcAddress("glGenVertexArraysOES");
-        m_glBindVertexArrayOES = (typeof(m_glBindVertexArrayOES))eglGetProcAddress("glBindVertexArrayOES");
-        m_glDeleteVertexArraysOES = (typeof(m_glDeleteVertexArraysOES))eglGetProcAddress("glDeleteVertexArraysOES");
+    // Vertex arrays are included in OpenGL ES 3.0 as part of the standard
+    if (m_GlesMajorVersion >= 3) {
+        m_glGenVertexArraysOES = (typeof(m_glGenVertexArraysOES))SDL_GL_GetProcAddress("glGenVertexArrays");
+        m_glBindVertexArrayOES = (typeof(m_glBindVertexArrayOES))SDL_GL_GetProcAddress("glBindVertexArray");
+        m_glDeleteVertexArraysOES = (typeof(m_glDeleteVertexArraysOES))SDL_GL_GetProcAddress("glDeleteVertexArrays");
+
+        if (!m_glGenVertexArraysOES || !m_glBindVertexArrayOES || !m_glDeleteVertexArraysOES) {
+            m_glGenVertexArraysOES = nullptr;
+            m_glBindVertexArrayOES = nullptr;
+            m_glDeleteVertexArraysOES = nullptr;
+        }
     }
-    else {
-        // They are included in OpenGL ES 3.0 as part of the standard
-        m_glGenVertexArraysOES = (typeof(m_glGenVertexArraysOES))eglGetProcAddress("glGenVertexArrays");
-        m_glBindVertexArrayOES = (typeof(m_glBindVertexArrayOES))eglGetProcAddress("glBindVertexArray");
-        m_glDeleteVertexArraysOES = (typeof(m_glDeleteVertexArraysOES))eglGetProcAddress("glDeleteVertexArrays");
+
+    // They are an extension on OpenGL ES 2.0
+    if (!m_glGenVertexArraysOES && SDL_GL_ExtensionSupported("GL_OES_vertex_array_object")) {
+        m_glGenVertexArraysOES = (typeof(m_glGenVertexArraysOES))SDL_GL_GetProcAddress("glGenVertexArraysOES");
+        m_glBindVertexArrayOES = (typeof(m_glBindVertexArrayOES))SDL_GL_GetProcAddress("glBindVertexArrayOES");
+        m_glDeleteVertexArraysOES = (typeof(m_glDeleteVertexArraysOES))SDL_GL_GetProcAddress("glDeleteVertexArraysOES");
     }
 
     if (!m_glGenVertexArraysOES || !m_glBindVertexArrayOES || !m_glDeleteVertexArraysOES) {
@@ -552,18 +558,29 @@ bool EGLRenderer::initialize(PDECODER_PARAMETERS params)
         return false;
     }
 
+    if (!m_Backend->initializeEGL(this, m_EGLDisplay, eglExtensions)) {
+        return false;
+    }
+
+    // EGL 1.5 introduced sync support to the core specification
+    if (eglExtensions.versionAtLeast(1, 5)) {
+        m_eglCreateSync = (typeof(m_eglCreateSync))eglGetProcAddress("eglCreateSync");
+        m_eglDestroySync = (typeof(m_eglDestroySync))eglGetProcAddress("eglDestroySync");
+        m_eglClientWaitSync = (typeof(m_eglClientWaitSync))eglGetProcAddress("eglClientWaitSync");
+
+        if (!m_eglCreateSync || !m_eglDestroySync || !m_eglClientWaitSync) {
+            m_eglCreateSync = nullptr;
+            m_eglDestroySync = nullptr;
+            m_eglClientWaitSync = nullptr;
+        }
+    }
+
     // EGL_KHR_fence_sync is an extension for EGL 1.1+
-    if (eglExtensions.isSupported("EGL_KHR_fence_sync")) {
+    if (!m_eglCreateSync && eglExtensions.isSupported("EGL_KHR_fence_sync")) {
         // eglCreateSyncKHR() has a slightly different prototype to eglCreateSync()
         m_eglCreateSyncKHR = (typeof(m_eglCreateSyncKHR))eglGetProcAddress("eglCreateSyncKHR");
         m_eglDestroySync = (typeof(m_eglDestroySync))eglGetProcAddress("eglDestroySyncKHR");
         m_eglClientWaitSync = (typeof(m_eglClientWaitSync))eglGetProcAddress("eglClientWaitSyncKHR");
-    }
-    else {
-        // EGL 1.5 introduced sync support to the core specification
-        m_eglCreateSync = (typeof(m_eglCreateSync))eglGetProcAddress("eglCreateSync");
-        m_eglDestroySync = (typeof(m_eglDestroySync))eglGetProcAddress("eglDestroySync");
-        m_eglClientWaitSync = (typeof(m_eglClientWaitSync))eglGetProcAddress("eglClientWaitSync");
     }
 
     if (!(m_eglCreateSync || m_eglCreateSyncKHR) || !m_eglDestroySync || !m_eglClientWaitSync) {
@@ -676,10 +693,7 @@ bool EGLRenderer::setupVideoRenderingState() {
 }
 
 bool EGLRenderer::setupOverlayRenderingState() {
-    // Create overlay textures, VBOs, and VAOs
-    glGenBuffers(Overlay::OverlayMax, m_OverlayVBOs);
     glGenTextures(Overlay::OverlayMax, m_OverlayTextures);
-    m_glGenVertexArraysOES(Overlay::OverlayMax, m_OverlayVAOs);
 
     for (size_t i = 0; i < Overlay::OverlayMax; ++i) {
         // Set up the overlay texture
@@ -688,19 +702,6 @@ bool EGLRenderer::setupOverlayRenderingState() {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-        // Create the VAO for the overlay
-        m_glBindVertexArrayOES(m_OverlayVAOs[i]);
-        glBindBuffer(GL_ARRAY_BUFFER, m_OverlayVBOs[i]);
-
-        // compileShader() ensures that aPosition and aTexCoord are indexes 0 and 1 respectively
-        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)offsetof(VERTEX, x));
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)offsetof(VERTEX, u));
-        glEnableVertexAttribArray(1);
-
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        m_glBindVertexArrayOES(0);
     }
 
     // Enable alpha blending
@@ -720,7 +721,7 @@ void EGLRenderer::cleanupRenderContext()
     SDL_GL_MakeCurrent(m_Window, nullptr);
 }
 
-void EGLRenderer::waitToRender()
+bool EGLRenderer::waitToRender()
 {
     // Ensure our GL context is active on this thread
     // See comment in renderFrame() for more details.
@@ -738,6 +739,8 @@ void EGLRenderer::waitToRender()
         // Use glFinish() if fences aren't available
         glFinish();
     }
+
+    return true;
 }
 
 void EGLRenderer::prepareToRender()
@@ -797,14 +800,18 @@ void EGLRenderer::renderFrame(AVFrame* frame)
         m_glEGLImageTargetTexture2DOES(GL_TEXTURE_EXTERNAL_OES, imgs[i]);
     }
 
-    // We already called glClear() after last frame's SDL_GL_SwapWindow()
-    // to synchronize with our fence if swap buffers is blocking
-    if (!m_BlockingSwapBuffers) {
-        glClear(GL_COLOR_BUFFER_BIT);
-    }
-
     int drawableWidth, drawableHeight;
     SDL_GL_GetDrawableSize(m_Window, &drawableWidth, &drawableHeight);
+
+    // We already called glClear() after last frame's SDL_GL_SwapWindow()
+    // to synchronize with our fence if swap buffers is blocking, unless
+    // this is the first frame or the drawable size has changed.
+    if (!m_BlockingSwapBuffers ||
+        drawableWidth != m_LastDrawableWidth || drawableHeight != m_LastDrawableHeight) {
+        glClear(GL_COLOR_BUFFER_BIT);
+        m_LastDrawableWidth = drawableWidth;
+        m_LastDrawableHeight = drawableHeight;
+    }
 
     // Set the viewport to the size of the aspect-ratio-scaled video
     SDL_Rect src, dst;
@@ -824,7 +831,12 @@ void EGLRenderer::renderFrame(AVFrame* frame)
         std::array<float, 3> yuvOffsets;
         std::array<float, 2> chromaOffset;
 
-        getFramePremultipliedCscConstants(frame, colorMatrix, yuvOffsets);
+        // P010 stores 10-bit values in the upper 10 bits of 16-bit words (shifted left by 6),
+        // so R16/GR1616 EGLImage sampling yields (code << 6) / 65535 instead of code / 1023.
+        double bitnessScaleFactor = (m_EGLImagePixelFormat == AV_PIX_FMT_P010) ?
+                                        (65535.0 / (double)(1023 << 6)) : 1.0;
+
+        getFramePremultipliedCscConstants(frame, colorMatrix, yuvOffsets, bitnessScaleFactor);
         getFrameChromaCositingOffsets(frame, chromaOffset);
         chromaOffset[0] /= frame->width;
         chromaOffset[1] /= frame->height;

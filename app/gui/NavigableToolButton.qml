@@ -29,12 +29,18 @@ ToolButton {
         border.color: adwaita.accent
     }
 
+    function activate() {
+        if (visible && enabled) {
+            clicked()
+        }
+    }
+
     Keys.onReturnPressed: {
-        clicked()
+        activate()
     }
 
     Keys.onEnterPressed: {
-        clicked()
+        activate()
     }
 
     Keys.onRightPressed: {

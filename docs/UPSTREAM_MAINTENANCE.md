@@ -2,20 +2,22 @@
 
 This is the Milestone 7 maintenance workflow. The first upstream merge (PR #11,
 released in 7.0.2) brought in Moonlight Qt `master` up to
-`a85f933ed0bcdefd47e70719a3b8d2f98b840897`; start the next update from there.
+`a85f933ed0bcdefd47e70719a3b8d2f98b840897`, and the second one (January 2027) up to
+`f84445e54f40c090cd431bed7506d64ad581fadd`; start the next update from there.
 Choose a specific reviewed upstream revision before an update; do not silently track a moving branch or replace Common C with a fork.
 
 ## Baseline and isolation
 
 Perigee forked Moonlight Qt at `ac296864ace96f51ad75f78b90644bdbca76c332`, and
-the current upstream baseline is `a85f933ed0bcdefd47e70719a3b8d2f98b840897`.
+the current upstream baseline is `f84445e54f40c090cd431bed7506d64ad581fadd`.
 Preserve the recorded dependency pins:
 
 | Component | Revision |
 | --- | --- |
-| Moonlight Common C | `b618ef257573b49d779ed8bf47ff1f46deca7154` |
+| Moonlight Common C | `b9260364ceec3cdf41cd617aab11a7a0bdbdbc6c` |
 | qmdnsengine | `920c097ffa742e2968290f15d4dde6693aec02e5` |
-| SDL_GameControllerDB | `8d9fefd7b810f2541f78cc7a8ccbd185bc84c7a5` |
+| SDL_GameControllerDB | `3fcd764d7663159540146fc2840e044938581c1e` |
+| mini-sps-patcher | `722bb7527fa4a6307c664f34af8befb804851e6e` |
 
 Start by recording git status, the actual Perigee HEAD and recursive submodule
 status. Preserve unrelated changes and untracked implementation files; a bare HEAD
@@ -39,6 +41,8 @@ The [Common C proposal](../patches/common-c/README.md) is not an applied depende
 | app/settings and importer/profile store | Allowlisted explicit import, anonymous no-overwrite credential publication, theme/shortcuts/profiles, detached session values |
 | app/backend/nvhttp, nvcomputer and capability parsing | Paired certificate trust, authenticated optional permissions, numeric Sunshine path, fresh launch gates and stable local host fields |
 | app/streaming/session and services | SDL/Qt thread ownership, cancellation/generations, consent/focus rules and cleanup order |
+| app/streaming/video/overlaymanager | One non-recursive lock for upstream overlays, notifications and the command panel; never call a locking getter while it is held |
+| Upstream build workflows, AppImage script, README | Keep Perigee's own; port useful fixes by hand |
 | app/streaming/input and overlay | AltGr handling, reserved recovery keys, remote release ordering, clipboard/panel dispatch |
 | app/gui and translation resources | Grid selection/favorites, responsive settings, opaque theme dialogs, localized errors and exact placeholders |
 | qmake and packaging/CI scripts | Existing probes and compiler flags, feature availability, Perigee-only manifests, all notices and corresponding source |

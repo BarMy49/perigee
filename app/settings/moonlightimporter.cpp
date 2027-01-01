@@ -142,6 +142,13 @@ bool copyPreferences(QSettings& source, SettingsMap& output, int& count)
     return true;
 }
 
+// Recent Moonlight versions identify hosts by their certificate instead of a random UUID.
+bool isServerId(const QString& value)
+{
+    static const QRegularExpression serverId("^(spki|ca)-[0-9a-f]{64}$");
+    return serverId.match(value).hasMatch();
+}
+
 bool copyHosts(QSettings& source, SettingsMap& output, MoonlightImportResult& result)
 {
     int backupCount = 0;
@@ -156,7 +163,8 @@ bool copyHosts(QSettings& source, SettingsMap& output, MoonlightImportResult& re
             !integerValue(source.value(array + "/size"), 0, MaximumHosts, hostCount)) {
         return false;
     }
-    QSet<QUuid> hostIds;
+    QSet<QString> hostIds;
+    QSet<QString> serverIds;
     int totalApps = 0;
     for (int hostIndex = 1; hostIndex <= hostCount; hostIndex++) {
         const QString input = array + "/" + QString::number(hostIndex) + "/";
@@ -164,12 +172,28 @@ bool copyHosts(QSettings& source, SettingsMap& output, MoonlightImportResult& re
         QString hostname;
         QString uuid;
         if (!textValue(source.value(input + "hostname"), 512, hostname) || hostname.isEmpty() ||
-                !textValue(source.value(input + "uuid"), 64, uuid) || QUuid(uuid).isNull() || hostIds.contains(QUuid(uuid))) {
+                !textValue(source.value(input + "uuid"), 128, uuid)) {
             return false;
         }
-        hostIds.insert(QUuid(uuid));
+        const bool uuidIsServerId = isServerId(uuid);
+        const QString hostId = uuidIsServerId ? uuid : QUuid(uuid).toString();
+        if ((!uuidIsServerId && QUuid(uuid).isNull()) || hostIds.contains(hostId)) {
+            return false;
+        }
+        hostIds.insert(hostId);
         output.insert(target + "hostname", hostname);
         output.insert(target + "uuid", uuid);
+        QString serverId;
+        if (source.contains(input + "serverid") && !textValue(source.value(input + "serverid"), 128, serverId)) {
+            return false;
+        }
+        if (!serverId.isEmpty()) {
+            if (!isServerId(serverId) || serverIds.contains(serverId)) {
+                return false;
+            }
+            serverIds.insert(serverId);
+            output.insert(target + "serverid", serverId);
+        }
         for (const QString& flag : {QString("customname"), QString("nvidiasw")}) {
             bool value = false;
             if (source.contains(input + flag) && !booleanValue(source.value(input + flag), value)) {

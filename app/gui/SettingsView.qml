@@ -115,7 +115,7 @@ Flickable {
             }
             else if (pos.y + item.height + scrollMargin > contentY + height) {
                 autoScrollAnimation.from = contentY
-                autoScrollAnimation.to = Math.min(pos.y + item.height + scrollMargin - height, contentHeight - height)
+                autoScrollAnimation.to = Math.max(0, Math.min(pos.y + item.height + scrollMargin - height, contentHeight - height))
                 autoScrollAnimation.start()
             }
         }
@@ -533,10 +533,7 @@ Flickable {
                                 StreamingPreferences.height = selectedHeight
 
                                 if (StreamingPreferences.autoAdjustBitrate) {
-                                    StreamingPreferences.bitrateKbps = StreamingPreferences.getDefaultBitrate(StreamingPreferences.width,
-                                                                                                              StreamingPreferences.height,
-                                                                                                              StreamingPreferences.fps,
-                                                                                                              StreamingPreferences.enableYUV444);
+                                    StreamingPreferences.bitrateKbps = slider.defaultBitrateKbps
                                     slider.value = StreamingPreferences.bitrateKbps
                                 }
                             }
@@ -600,15 +597,15 @@ Flickable {
                                     return
                                 }
 
-                                var width = widthField.text ? widthField.text : widthField.placeholderText
-                                var height = heightField.text ? heightField.text : heightField.placeholderText
+                                var width = widthField.text ? Number.fromLocaleString(Qt.locale(), widthField.text).toString() : widthField.placeholderText
+                                var height = heightField.text ? Number.fromLocaleString(Qt.locale(), heightField.text).toString() : heightField.placeholderText
 
                                 // Find and update the custom entry
                                 for (var i = 0; i < resolutionListModel.count; i++) {
                                     if (resolutionListModel.get(i).is_custom) {
                                         resolutionListModel.setProperty(i, "video_width", width)
                                         resolutionListModel.setProperty(i, "video_height", height)
-                                        resolutionListModel.setProperty(i, "text", "Custom ("+width+"x"+height+")")
+                                        resolutionListModel.setProperty(i, "text", qsTr("Custom")+" ("+width+"x"+height+")")
 
                                         // Now update the bitrate using the custom resolution
                                         resolutionComboBox.currentIndex = i
@@ -701,10 +698,7 @@ Flickable {
                                 StreamingPreferences.fps = selectedFps
 
                                 if (StreamingPreferences.autoAdjustBitrate) {
-                                    StreamingPreferences.bitrateKbps = StreamingPreferences.getDefaultBitrate(StreamingPreferences.width,
-                                                                                                              StreamingPreferences.height,
-                                                                                                              StreamingPreferences.fps,
-                                                                                                              StreamingPreferences.enableYUV444);
+                                    StreamingPreferences.bitrateKbps = slider.defaultBitrateKbps
                                     slider.value = StreamingPreferences.bitrateKbps
                                 }
                             }
@@ -754,7 +748,7 @@ Flickable {
                                     return
                                 }
 
-                                var fps = fpsField.text ? fpsField.text : fpsField.placeholderText
+                                var fps = fpsField.text ? Number.fromLocaleString(Qt.locale(), fpsField.text).toString() : fpsField.placeholderText
 
                                 // Find and update the custom entry
                                 for (var i = 0; i < fpsListModel.count; i++) {
@@ -941,6 +935,12 @@ Flickable {
                     Slider {
                         id: slider
 
+                        property int defaultBitrateKbps: Math.max(from, Math.min(StreamingPreferences.getDefaultBitrate(StreamingPreferences.width,
+                                                                                                                         StreamingPreferences.height,
+                                                                                                                         StreamingPreferences.fps,
+                                                                                                                         StreamingPreferences.enableYUV444),
+                                                                                 to))
+
                         value: StreamingPreferences.bitrateKbps
 
                         stepSize: 500
@@ -967,13 +967,12 @@ Flickable {
 
                     Button {
                         id: resetBitrateButton
-                        text: qsTr("Use Default (%1 Mbps)").arg(StreamingPreferences.getDefaultBitrate(StreamingPreferences.width, StreamingPreferences.height, StreamingPreferences.fps, StreamingPreferences.enableYUV444) / 1000.0)
-                        visible: StreamingPreferences.bitrateKbps !== StreamingPreferences.getDefaultBitrate(StreamingPreferences.width, StreamingPreferences.height, StreamingPreferences.fps, StreamingPreferences.enableYUV444)
+                        text: qsTr("Use Default (%1 Mbps)").arg(slider.defaultBitrateKbps / 1000.0)
+                        visible: !StreamingPreferences.autoAdjustBitrate || StreamingPreferences.bitrateKbps !== slider.defaultBitrateKbps
                         onClicked: {
-                            var defaultBitrate = StreamingPreferences.getDefaultBitrate(StreamingPreferences.width, StreamingPreferences.height, StreamingPreferences.fps, StreamingPreferences.enableYUV444)
-                            StreamingPreferences.bitrateKbps = defaultBitrate
+                            StreamingPreferences.bitrateKbps = slider.defaultBitrateKbps
                             StreamingPreferences.autoAdjustBitrate = true
-                            slider.value = defaultBitrate
+                            slider.value = slider.defaultBitrateKbps
                         }
                     }
                 }
@@ -988,39 +987,6 @@ Flickable {
                 }
 
                 AutoResizingComboBox {
-                    function createModel() {
-                        var model = Qt.createQmlObject('import QtQuick 2.0; ListModel {}', parent, '')
-
-                        model.append({
-                                         text: qsTr("Fullscreen"),
-                                         val: StreamingPreferences.WM_FULLSCREEN
-                                     })
-
-                        model.append({
-                                         text: qsTr("Borderless windowed"),
-                                         val: StreamingPreferences.WM_FULLSCREEN_DESKTOP
-                                     })
-
-                        model.append({
-                                         text: qsTr("Windowed"),
-                                         val: StreamingPreferences.WM_WINDOWED
-                                     })
-
-
-                        // Set the recommended option based on the OS
-                        for (var i = 0; i < model.count; i++) {
-                            var thisWm = model.get(i).val;
-                            if (thisWm === StreamingPreferences.recommendedFullScreenMode) {
-                                model.get(i).text += " " + qsTr("(Recommended)")
-                                model.move(i, 0, 1)
-                                break
-                            }
-                        }
-
-                        return model
-                    }
-
-
                     // This is used on initialization and upon retranslation
                     function reinitialize() {
                         if (!visible) {
@@ -1028,13 +994,38 @@ Flickable {
                             return
                         }
 
-                        model = createModel()
+                        windowModeListModel.clear()
+                        windowModeListModel.append({
+                                                       text: qsTr("Fullscreen"),
+                                                       val: StreamingPreferences.WM_FULLSCREEN
+                                                   })
+
+                        windowModeListModel.append({
+                                                       text: qsTr("Borderless windowed"),
+                                                       val: StreamingPreferences.WM_FULLSCREEN_DESKTOP
+                                                   })
+
+                        windowModeListModel.append({
+                                                       text: qsTr("Windowed"),
+                                                       val: StreamingPreferences.WM_WINDOWED
+                                                   })
+
+                        // Set the recommended option based on the OS
+                        for (var i = 0; i < windowModeListModel.count; i++) {
+                            var thisWm = windowModeListModel.get(i).val;
+                            if (thisWm === StreamingPreferences.recommendedFullScreenMode) {
+                                windowModeListModel.get(i).text += " " + qsTr("(Recommended)")
+                                windowModeListModel.move(i, 0, 1)
+                                break
+                            }
+                        }
+
                         currentIndex = 0
 
                         // Set the current value based on the saved preferences
                         var savedWm = StreamingPreferences.windowMode
-                        for (var i = 0; i < model.count; i++) {
-                             var thisWm = model.get(i).val;
+                        for (i = 0; i < windowModeListModel.count; i++) {
+                             thisWm = windowModeListModel.get(i).val;
                              if (savedWm === thisWm) {
                                  currentIndex = i
                                  break
@@ -1054,8 +1045,11 @@ Flickable {
                     enabled: !SystemProperties.rendererAlwaysFullScreen
                     hoverEnabled: true
                     textRole: "text"
+                    model: ListModel {
+                        id: windowModeListModel
+                    }
                     onActivated: {
-                        StreamingPreferences.windowMode = model.get(currentIndex).val
+                        StreamingPreferences.windowMode = windowModeListModel.get(currentIndex).val
                     }
 
                     ToolTip.delay: 1000
@@ -1768,6 +1762,10 @@ Flickable {
                             }
 
                             function updatePref() {
+                                if (!captureSysKeysCheck.enabled) {
+                                    return
+                                }
+
                                 if (!enabled) {
                                     StreamingPreferences.captureSysKeysMode = StreamingPreferences.CSK_OFF
                                 }
@@ -2083,10 +2081,7 @@ Flickable {
                         if (StreamingPreferences.enableYUV444 != checked) {
                             StreamingPreferences.enableYUV444 = checked
                             if (StreamingPreferences.autoAdjustBitrate) {
-                                StreamingPreferences.bitrateKbps = StreamingPreferences.getDefaultBitrate(StreamingPreferences.width,
-                                                                                                          StreamingPreferences.height,
-                                                                                                          StreamingPreferences.fps,
-                                                                                                          StreamingPreferences.enableYUV444);
+                                StreamingPreferences.bitrateKbps = slider.defaultBitrateKbps
                                 slider.value = StreamingPreferences.bitrateKbps
                             }
                         }
@@ -2109,9 +2104,16 @@ Flickable {
 
                     checked: StreamingPreferences.unlockBitrate
                     onCheckedChanged: {
-                        StreamingPreferences.unlockBitrate = checked
-                        StreamingPreferences.bitrateKbps = Math.min(StreamingPreferences.bitrateKbps, slider.to)
-                        slider.value = StreamingPreferences.bitrateKbps
+                        if (StreamingPreferences.unlockBitrate !== checked) {
+                            StreamingPreferences.unlockBitrate = checked
+                            if (StreamingPreferences.autoAdjustBitrate) {
+                                StreamingPreferences.bitrateKbps = slider.defaultBitrateKbps
+                            }
+                            else {
+                                StreamingPreferences.bitrateKbps = Math.min(StreamingPreferences.bitrateKbps, slider.to)
+                            }
+                            slider.value = StreamingPreferences.bitrateKbps
+                        }
                     }
 
                     ToolTip.delay: 1000

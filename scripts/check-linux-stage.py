@@ -19,7 +19,8 @@ LICENSES = (
     'LICENSE', 'ModeSeven-README', 'moonlight-common-c/moonlight-common-c/LICENSE.txt',
     'moonlight-common-c/moonlight-common-c/enet/LICENSE',
     'moonlight-common-c/moonlight-common-c/nanors/LICENSE',
-    'qmdnsengine/qmdnsengine/LICENSE.txt', 'h264bitstream/LICENSE',
+    'qmdnsengine/qmdnsengine/LICENSE.txt', 'mini-sps-patcher/mini-sps-patcher/LICENSE',
+    'mini-sps-patcher/mini-sps-patcher/h264bitstream/LICENSE',
     'app/SDL_GameControllerDB/LICENSE',
 )
 

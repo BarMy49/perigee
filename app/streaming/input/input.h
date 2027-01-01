@@ -6,6 +6,9 @@
 #include "SDL_compat.h"
 #include "shortcutmodifiers.h"
 
+#include <QSet>
+#include <QStringList>
+
 struct GamepadState {
     SDL_GameController* controller;
     SDL_JoystickID jsId;
@@ -19,6 +22,7 @@ struct GamepadState {
 
     SDL_TimerID mouseEmulationTimer;
     uint32_t lastStartDownTime;
+    uint32_t emulatedMouseButtons;
 
     bool clickpadButtonEmulationEnabled;
     bool emulatedClickpadButtonDown;
@@ -73,7 +77,7 @@ struct DualSenseOutputReport{
 // activeGamepadMask is a short, so we're bounded by the number of mask bits
 #define MAX_GAMEPADS 16
 
-#define MAX_FINGERS 2
+#define MAX_TRACKED_FINGERS 10
 
 #define GAMEPAD_HAPTIC_METHOD_NONE 0
 #define GAMEPAD_HAPTIC_METHOD_LEFTRIGHT 1
@@ -81,6 +85,56 @@ struct DualSenseOutputReport{
 
 #define GAMEPAD_HAPTIC_SIMPLE_HIFREQ_MOTOR_WEIGHT 0.33
 #define GAMEPAD_HAPTIC_SIMPLE_LOWFREQ_MOTOR_WEIGHT 0.8
+
+#define SDL_CODE_MOUSE_EMULATION_TICK 200
+#define SDL_CODE_TOUCH_TIMER 201
+
+struct TouchTimer {
+    SDL_TimerID id;
+    uintptr_t token;
+};
+
+struct AbsTouchState {
+    bool active;
+    SDL_TouchID touchId;
+    SDL_FingerID fingerId;
+    float downX;
+    float downY;
+
+    bool hasLastUp;
+    Uint32 lastUpTime;
+    float lastUpX;
+    float lastUpY;
+
+    char pressedButton;
+    TouchTimer longPressTimer;
+};
+
+enum class RelTouchGestureState {
+    Idle = 0,
+    PendingTapOrDrag,
+    Dragging,
+    Completed,
+};
+
+struct RelTouchFinger {
+    bool active;
+    SDL_TouchID touchId;
+    SDL_FingerID fingerId;
+    float downX;
+    float downY;
+};
+
+struct RelTouchState {
+    RelTouchGestureState gestureState;
+    RelTouchFinger fingers[MAX_TRACKED_FINGERS];
+    int activeFingerCount;
+    Uint32 lastFingerDownTime;
+    char dragButton;
+    char tapReleaseButton;
+    TouchTimer dragTimer;
+    TouchTimer tapReleaseTimer;
+};
 
 class SdlInputHandler
 {
@@ -131,9 +185,15 @@ public:
 
     void handleTouchFingerEvent(SDL_TouchFingerEvent* event);
 
+    void handleMouseEmulationTick(int slot);
+
+    void handleTouchTimerExpired(uintptr_t token);
+
     int getAttachedGamepadMask();
 
     void raiseAllKeys();
+
+    void releaseAllEmulatedMouseButtons();
 
     void notifyMouseLeave();
 
@@ -184,6 +244,12 @@ private:
 
     void sendGamepadBatteryState(GamepadState* state, SDL_JoystickPowerLevel level);
 
+    void handleControllerDeviceAdded(SDL_ControllerDeviceEvent* event);
+
+    void handleControllerDeviceRemoved(SDL_ControllerDeviceEvent* event);
+
+    void reconcileGamepadMask();
+
     void handleAbsoluteFingerEvent(SDL_TouchFingerEvent* event);
 
     void emulateAbsoluteFingerEvent(SDL_TouchFingerEvent* event);
@@ -192,22 +258,36 @@ private:
 
     void handleRelativeFingerEvent(SDL_TouchFingerEvent* event);
 
+    void releasePendingMouseCapture();
+
+    bool startTouchTimer(TouchTimer& timer, Uint32 delayMs);
+
+    void cancelTouchTimer(TouchTimer& timer);
+
+    bool consumeTouchTimer(TouchTimer& timer, uintptr_t token);
+
+    void resetTouchState();
+
+    void handleLongPressTimerExpired();
+
+    void handleDragTimerExpired();
+
+    void handleTapReleaseTimerExpired();
+
+    void triggerRelativeTapClick(char button);
+
+    bool hasLostRelativeTouchFinger() const;
+
     void performSpecialKeyCombo(KeyCombo combo);
 
     static
-    Uint32 longPressTimerCallback(Uint32 interval, void* param);
+    bool isTouchFingerLost(SDL_TouchID touchId, SDL_FingerID fingerId);
 
     static
     Uint32 mouseEmulationTimerCallback(Uint32 interval, void* param);
 
     static
-    Uint32 releaseLeftButtonTimerCallback(Uint32 interval, void* param);
-
-    static
-    Uint32 releaseRightButtonTimerCallback(Uint32 interval, void* param);
-
-    static
-    Uint32 dragTimerCallback(Uint32 interval, void* param);
+    Uint32 touchTimerCallback(Uint32 interval, void* param);
 
     SDL_Window* m_Window;
     bool m_MultiController;
@@ -230,6 +310,8 @@ private:
     bool m_KeyboardCaptureActive;
     QString m_OldIgnoreDevices;
     QString m_OldIgnoreDevicesExcept;
+    bool m_OverrodeIgnoreDevices;
+    bool m_OverrodeIgnoreDevicesExcept;
     QStringList m_IgnoreDeviceGuids;
     StreamingPreferences::CaptureSysKeysMode m_CaptureSystemKeysMode;
     int m_MouseCursorCapturedVisibilityState;
@@ -241,21 +323,14 @@ private:
         bool enabled;
     } m_SpecialKeyCombos[KeyComboMax];
 
-    SDL_TouchFingerEvent m_LastTouchDownEvent;
-    SDL_TouchFingerEvent m_LastTouchUpEvent;
-    SDL_TimerID m_LongPressTimer;
     int m_StreamWidth;
     int m_StreamHeight;
     bool m_AbsoluteMouseMode;
     bool m_AbsoluteTouchMode;
     bool m_DisabledTouchFeedback;
 
-    SDL_TouchFingerEvent m_TouchDownEvent[MAX_FINGERS];
-    SDL_TimerID m_LeftButtonReleaseTimer;
-    SDL_TimerID m_RightButtonReleaseTimer;
-    SDL_TimerID m_DragTimer;
-    char m_DragButton;
-    int m_NumFingersDown;
+    AbsTouchState m_AbsTouch;
+    RelTouchState m_RelTouch;
 
     static const int k_ButtonMap[];
 };

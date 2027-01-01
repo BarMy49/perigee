@@ -7,6 +7,11 @@
 
 #include <SDL_syswm.h>
 
+#include <QString>
+
+#include <algorithm>
+#include <string.h>
+
 extern "C" {
 #include <libavutil/pixdesc.h>
 #include <libavutil/opt.h>
@@ -108,7 +113,14 @@ bool SdlRenderer::isPixelFormatSupported(int videoFormat, AVPixelFormat pixelFor
         const int expectedLog2ChromaW = (videoFormat & VIDEO_FORMAT_MASK_YUV444) ? 0 : 1;
         const int expectedLog2ChromaH = (videoFormat & VIDEO_FORMAT_MASK_YUV444) ? 0 : 1;
 
-        return formatDesc->comp[0].depth == expectedPixelDepth &&
+#if LIBSWSCALE_VERSION_INT >= AV_VERSION_INT(8, 8, 100)
+        bool swsSupported = sws_test_format(pixelFormat, 0);
+#else
+        bool swsSupported = sws_isSupportedInput(pixelFormat);
+#endif
+
+        return swsSupported &&
+               formatDesc->comp[0].depth == expectedPixelDepth &&
                formatDesc->log2_chroma_w == expectedLog2ChromaW &&
                formatDesc->log2_chroma_h == expectedLog2ChromaH;
     }
@@ -234,14 +246,7 @@ void SdlRenderer::renderOverlay(Overlay::OverlayType type)
                 SDL_DestroyTexture(m_OverlayTextures[type]);
             }
 
-            if (type == Overlay::OverlayStatusUpdate) {
-                // Bottom Left
-                SDL_Rect viewportRect;
-                SDL_RenderGetViewport(m_Renderer, &viewportRect);
-                m_OverlayRects[type].x = 0;
-                m_OverlayRects[type].y = viewportRect.h - newSurface->h;
-            }
-            else if (type == Overlay::OverlayDebug) {
+            if (type == Overlay::OverlayDebug) {
                 // Top left
                 m_OverlayRects[type].x = 0;
                 m_OverlayRects[type].y = 0;
@@ -261,8 +266,20 @@ void SdlRenderer::renderOverlay(Overlay::OverlayType type)
 
         // If we have an overlay texture, render it too
         if (m_OverlayTextures[type] != nullptr) {
+            if (type == Overlay::OverlayStatusUpdate) {
+                // Bottom left (recomputed each frame in case the window was resized)
+                SDL_Rect viewportRect;
+                SDL_RenderGetViewport(m_Renderer, &viewportRect);
+                m_OverlayRects[type].x = 0;
+                m_OverlayRects[type].y = SDL_max(0, viewportRect.h - m_OverlayRects[type].h);
+            }
+
             SDL_RenderCopy(m_Renderer, m_OverlayTextures[type], nullptr, &m_OverlayRects[type]);
         }
+    }
+    else if (m_OverlayTextures[type] != nullptr) {
+        SDL_DestroyTexture(m_OverlayTextures[type]);
+        m_OverlayTextures[type] = nullptr;
     }
 }
 
@@ -425,28 +442,37 @@ ReadbackRetry:
             goto Exit;
         }
 
-        // Never alpha blend this texture when rendering
+        // Never alpha blend the video texture when rendering
         SDL_SetTextureBlendMode(m_Texture, SDL_BLENDMODE_NONE);
+
+        // Use linear scaling for the video texture
+        SDL_SetTextureScaleMode(m_Texture, SDL_ScaleModeLinear);
 
 #ifdef HAVE_CUDA
         if (frame->format == AV_PIX_FMT_CUDA) {
             SDL_assert(m_CudaGLHelper == nullptr);
-            m_CudaGLHelper = new CUDAGLInteropHelper(((AVHWFramesContext*)frame->hw_frames_ctx->data)->device_ctx);
 
-            SDL_GL_BindTexture(m_Texture, nullptr, nullptr);
-            if (!m_CudaGLHelper->registerBoundTextures()) {
-                // If we can't register textures, fall back to normal read-back rendering
-                delete m_CudaGLHelper;
-                m_CudaGLHelper = nullptr;
+            if (SDL_GL_BindTexture(m_Texture, nullptr, nullptr) == 0) {
+                m_CudaGLHelper = new CUDAGLInteropHelper(((AVHWFramesContext*)frame->hw_frames_ctx->data)->device_ctx);
+                if (!m_CudaGLHelper->registerBoundTextures()) {
+                    // If we can't register textures, fall back to normal read-back rendering
+                    delete m_CudaGLHelper;
+                    m_CudaGLHelper = nullptr;
+                }
+                SDL_GL_UnbindTexture(m_Texture);
             }
-            SDL_GL_UnbindTexture(m_Texture);
         }
 #endif
     }
 
     if (frame->format == AV_PIX_FMT_CUDA) {
 #ifdef HAVE_CUDA
-        if (m_CudaGLHelper == nullptr || !m_CudaGLHelper->copyCudaFrameToTextures(frame)) {
+        if (m_CudaGLHelper == nullptr) {
+            goto ReadbackRetry;
+        }
+        else if (!m_CudaGLHelper->copyCudaFrameToTextures(frame)) {
+            delete m_CudaGLHelper;
+            m_CudaGLHelper = nullptr;
             goto ReadbackRetry;
         }
 #else
@@ -506,14 +532,15 @@ ReadbackRetry:
                 }
             }
 
+            int chromaHeight = AV_CEIL_RSHIFT(frame->height, 1);
             if (frame->linesize[1] == texturePitch) {
                 memcpy(pixels + (texturePitch * frame->height),
                        frame->data[1],
-                       frame->linesize[1] * frame->height / 2);
+                       frame->linesize[1] * chromaHeight);
             }
             else {
                 int pitch = SDL_min(frame->linesize[1], texturePitch);
-                for (int i = 0; i < frame->height / 2; i++) {
+                for (int i = 0; i < chromaHeight; i++) {
                     memcpy(pixels + (texturePitch * (frame->height + i)),
                            frame->data[1] + (frame->linesize[1] * i),
                            pitch);

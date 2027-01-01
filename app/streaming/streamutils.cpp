@@ -1,7 +1,11 @@
 #include "streamutils.h"
 
 #include <Qt>
+#include <QAtomicInt>
 #include <QDir>
+
+#include <stdio.h>
+#include <string.h>
 
 #ifdef Q_OS_DARWIN
 #include <ApplicationServices/ApplicationServices.h>
@@ -9,6 +13,9 @@
 
 #ifdef Q_OS_WINDOWS
 #include <Windows.h>
+#if defined(_MSC_VER) && defined(Q_PROCESSOR_X86)
+#include <intrin.h>
+#endif
 #endif
 
 #ifdef Q_OS_UNIX
@@ -293,6 +300,20 @@ bool StreamUtils::getNativeDesktopMode(int displayIndex, SDL_DisplayMode* mode, 
         }
     }
 
+    if (mode->w == 0 || mode->h == 0) {
+        CGDisplayModeRef currentMode = CGDisplayCopyDisplayMode(displayIds[displayIndex]);
+        if (currentMode != nullptr) {
+            mode->w = static_cast<int>(CGDisplayModeGetWidth(currentMode));
+            mode->h = static_cast<int>(CGDisplayModeGetHeight(currentMode));
+            CGDisplayModeRelease(currentMode);
+        }
+    }
+
+    if (mode->w == 0 || mode->h == 0) {
+        CFRelease(modeList);
+        return false;
+    }
+
     safeArea->x = 0;
     safeArea->y = 0;
     safeArea->w = mode->w;
@@ -315,7 +336,7 @@ bool StreamUtils::getNativeDesktopMode(int displayIndex, SDL_DisplayMode* mode, 
             auto cgModeHeight = static_cast<int>(CGDisplayModeGetHeight(cgMode));
 
             // If the modes differ by more than 100, we'll assume it's not a notch mode
-            if (mode->w == cgModeWidth && mode->h != cgModeHeight && mode->h <= cgModeHeight + 100) {
+            if (mode->w == cgModeWidth && cgModeHeight < mode->h && mode->h <= cgModeHeight + 100) {
                 safeArea->w = cgModeWidth;
                 safeArea->h = cgModeHeight;
             }

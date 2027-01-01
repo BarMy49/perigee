@@ -13,7 +13,7 @@ public:
     virtual bool initialize(PDECODER_PARAMETERS params) override;
     virtual bool prepareDecoderContext(AVCodecContext* context, AVDictionary** options) override;
     virtual void cleanupRenderContext() override;
-    virtual void waitToRender() override;
+    virtual bool waitToRender() override;
     virtual void prepareToRender() override;
     virtual void renderFrame(AVFrame* frame) override;
     virtual bool testRenderFrame(AVFrame* frame) override;
@@ -35,8 +35,7 @@ private:
     void *m_EGLDisplay;
     unsigned m_Textures[EGL_MAX_PLANES];
     unsigned m_OverlayTextures[Overlay::OverlayMax];
-    unsigned m_OverlayVBOs[Overlay::OverlayMax];
-    unsigned m_OverlayVAOs[Overlay::OverlayMax];
+    SDL_Rect m_OverlayRects[Overlay::OverlayMax];
     SDL_atomic_t m_OverlayHasValidData[Overlay::OverlayMax];
     unsigned m_ShaderProgram;
     unsigned m_OverlayShaderProgram;
@@ -46,6 +45,8 @@ private:
     unsigned int m_VideoVAO;
     unsigned int m_VideoVBO;
     bool m_BlockingSwapBuffers;
+    int m_LastDrawableWidth;
+    int m_LastDrawableHeight;
     EGLSync m_LastRenderSync;
     PFNGLEGLIMAGETARGETTEXTURE2DOESPROC m_glEGLImageTargetTexture2DOES;
     PFNGLGENVERTEXARRAYSOESPROC m_glGenVertexArraysOES;

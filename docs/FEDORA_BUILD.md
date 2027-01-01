@@ -16,7 +16,7 @@ providers compatible with your installed SDL and FFmpeg packages.
 sudo dnf install \
   git gcc-c++ make python3 findutils which openssl \
   qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtwayland qt6-linguist \
-  'pkgconfig(openssl)' 'pkgconfig(sdl2)' 'pkgconfig(SDL2_ttf)' 'pkgconfig(opus)' \
+  'pkgconfig(expat)' 'pkgconfig(openssl)' 'pkgconfig(sdl2)' 'pkgconfig(SDL2_ttf)' 'pkgconfig(opus)' \
   'pkgconfig(libavcodec)' 'pkgconfig(libavformat)' 'pkgconfig(libavutil)' 'pkgconfig(libswscale)' \
   'pkgconfig(libva)' 'pkgconfig(libva-x11)' 'pkgconfig(libva-wayland)' 'pkgconfig(libva-drm)' \
   'pkgconfig(vdpau)' 'pkgconfig(libdrm)' 'pkgconfig(libplacebo)' \
