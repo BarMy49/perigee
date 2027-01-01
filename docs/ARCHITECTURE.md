@@ -288,9 +288,15 @@ live display changes stay unavailable rather than being simulated by an unsafe
 disconnect/relaunch. Reconnect means a new controlled session lifecycle, not a
 claim that the host display mode changed.
 
-Milestone 6 profiles persist two fixed editable twelve-field maps (Programming and
-Gaming) and a selection. Programming starts with SDR/60 FPS/automatic codec and the
-upstream bitrate calculation; Gaming starts from current preferences. Strict schema
+Profiles persist an ordered list of identifiers, a name and an editable twelve-field
+map for each, and a selection. Without a stored list there are two profiles:
+Programming starts with SDR/60 FPS/automatic codec and the upstream bitrate
+calculation; Gaming starts from current preferences. Every profile can be renamed or
+deleted. New profiles start from the settings in use, get a random identifier that is
+never reused, and are selected when created. Names are at most 40 characters and
+unique regardless of case. Creating and deleting change all related keys together and
+restore them on failure. Deleting the selected profile keeps its values as Current
+settings. Strict schema
 validation rejects unknown fields and invalid types/ranges. Saves synchronize and
 restore cached values on failure. Selecting a profile first saves pending changes
 to the previous profile, then loads the selected profile's fields into the current

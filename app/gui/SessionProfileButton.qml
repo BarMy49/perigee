@@ -8,11 +8,13 @@ Button {
     id: profileButton
     objectName: "sessionProfileButton"
 
-    readonly property var profileKeys: ["", "programming", "gaming"]
-    readonly property var profileNames: [qsTranslate("SettingsView", "Current settings"),
-                                         qsTranslate("SettingsView", "Programming"),
-                                         qsTranslate("SettingsView", "Gaming")]
-    readonly property int profileIndex: Math.max(0, profileKeys.indexOf(StreamingPreferences.sessionProfile))
+    signal manageRequested()
+
+    readonly property var profiles: [{"key": "", "name": qsTranslate("SettingsView", "Current settings")}]
+                                    .concat(StreamingPreferences.sessionProfiles)
+    readonly property var selectedProfile: profiles.find(function(profile) {
+        return profile.key === StreamingPreferences.sessionProfile
+    }) || profiles[0]
 
     activeFocusOnTab: true
     focusPolicy: Qt.StrongFocus
@@ -23,7 +25,7 @@ Button {
     bottomPadding: 0
     implicitHeight: 52
 
-    text: profileNames[profileIndex]
+    text: selectedProfile.name
 
     contentItem: Row {
         spacing: 10
@@ -46,7 +48,10 @@ Button {
             }
 
             Label {
+                width: Math.min(implicitWidth, 260)
                 text: profileButton.text
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
                 color: adwaita.accentForeground
                 font.pointSize: 11
                 font.bold: true
@@ -83,8 +88,8 @@ Button {
         }
     }
 
-    function selectProfile(index) {
-        if (!StreamingPreferences.selectSessionProfile(profileKeys[index])) {
+    function selectProfile(key) {
+        if (!StreamingPreferences.selectSessionProfile(key)) {
             ToolTip.show(qsTranslate("SettingsView", "Unable to save profile"), 3000)
         }
     }
@@ -116,32 +121,37 @@ Button {
             border.color: adwaita.cardBorder
         }
 
-        NavigableMenuItem {
-            text: profileButton.profileNames[0]
-            checkable: true
-            checked: profileButton.profileIndex === 0
-            onTriggered: {
-                profileButton.selectProfile(0)
-                checked = Qt.binding(function() { return profileButton.profileIndex === 0 })
+        Instantiator {
+            model: profileButton.profiles
+            delegate: NavigableMenuItem {
+                id: profileItem
+                objectName: "sessionProfileItem"
+                text: modelData.name
+                checkable: true
+                checked: profileButton.selectedProfile.key === modelData.key
+                contentItem: Label {
+                    leftPadding: profileItem.mirrored ? 0 : profileItem.indicator.width + profileItem.spacing
+                    rightPadding: profileItem.mirrored ? profileItem.indicator.width + profileItem.spacing : 0
+                    text: modelData.name
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+                onTriggered: {
+                    profileButton.selectProfile(modelData.key)
+                    checked = Qt.binding(function() { return profileButton.selectedProfile.key === modelData.key })
+                }
             }
+            onObjectAdded: function(index, object) { profileMenu.insertItem(index, object) }
+            onObjectRemoved: function(index, object) { profileMenu.removeItem(object) }
         }
+
+        MenuSeparator {}
+
         NavigableMenuItem {
-            text: profileButton.profileNames[1]
-            checkable: true
-            checked: profileButton.profileIndex === 1
-            onTriggered: {
-                profileButton.selectProfile(1)
-                checked = Qt.binding(function() { return profileButton.profileIndex === 1 })
-            }
-        }
-        NavigableMenuItem {
-            text: profileButton.profileNames[2]
-            checkable: true
-            checked: profileButton.profileIndex === 2
-            onTriggered: {
-                profileButton.selectProfile(2)
-                checked = Qt.binding(function() { return profileButton.profileIndex === 2 })
-            }
+            objectName: "manageSessionProfiles"
+            text: qsTranslate("SettingsView", "Manage profiles")
+            onTriggered: profileButton.manageRequested()
         }
     }
 }

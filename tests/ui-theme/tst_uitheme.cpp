@@ -418,6 +418,148 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
     }
 
+    void sessionProfileManagement()
+    {
+        auto prefs = StreamingPreferences::get();
+        auto& engine = m_Engine;
+        engine.rootContext()->setContextProperty("initialView", "PcView.qml");
+        engine.rootContext()->setContextProperty("isGuiLaunch", false);
+        engine.load(QUrl("qrc:/gui/main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        auto windowCleanup = qScopeGuard([&] { delete window; });
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        const auto preview = qEnvironmentVariable("PERIGEE_THEME_PREVIEW_DIR");
+        const auto capture = [&](const QString& name) {
+            if (preview.isEmpty()) return true;
+            QDir().mkpath(preview);
+            QTest::qWait(400);
+            return window->grabWindow().save(preview + "/" + name);
+        };
+        auto menu = window->findChild<QObject*>("sessionProfileMenu");
+        auto button = window->findChild<QObject*>("sessionProfileButton");
+        QVERIFY(menu && button);
+        QCOMPARE(menu->property("count").toInt(), 5);
+        const auto menuItem = [&](int index) {
+            QQuickItem* item = nullptr;
+            QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, index));
+            return item;
+        };
+        QCOMPARE(menuItem(0)->property("text").toString(), QString("Current settings"));
+        QCOMPARE(menuItem(2)->property("text").toString(), QString("Gaming"));
+        QVERIFY(QMetaObject::invokeMethod(menuItem(4), "triggered"));
+
+        QPointer<QObject> selector;
+        QTRY_VERIFY((selector = window->findChild<QObject*>("sessionProfileSelector")));
+        QTRY_VERIFY(selector->property("activeFocus").toBool());
+        QVERIFY(capture("profile-manage.png"));
+        auto edit = window->findChild<QObject*>("editSessionProfile");
+        auto remove = window->findChild<QObject*>("deleteSessionProfile");
+        auto create = window->findChild<QObject*>("newSessionProfile");
+        auto dialog = window->findChild<QObject*>("sessionProfileDialog");
+        QVERIFY(edit && remove && create && dialog);
+        auto deleteButton = qobject_cast<QQuickItem*>(remove);
+        QTRY_VERIFY(deleteButton->mapToScene(QPointF(0, deleteButton->height())).y() <= window->height());
+        QVERIFY(!edit->property("enabled").toBool());
+        QVERIFY(!remove->property("enabled").toBool());
+        QVERIFY(QMetaObject::invokeMethod(create, "clicked"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QCOMPARE(dialog->property("title").toString(), QString("New profile"));
+        auto title = findVisual(window->contentItem(), "profileTitle");
+        auto width = findVisual(window->contentItem(), "profileWidth");
+        auto save = findVisual(window->contentItem(), "saveSessionProfile");
+        auto error = findVisual(window->contentItem(), "profileSaveError");
+        auto restore = findVisual(window->contentItem(), "restoreSessionProfile");
+        QVERIFY(title && width && save && error && restore);
+        QTRY_VERIFY(title->hasActiveFocus());
+        QVERIFY(!restore->isVisible());
+        QCOMPARE(width->property("text").toInt(), prefs->width);
+        QVERIFY(title->setProperty("text", "gaming"));
+        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        QVERIFY(dialog->property("opened").toBool());
+        QVERIFY(error->isVisible());
+        QVERIFY(capture("profile-name-error.png"));
+        QCOMPARE(prefs->sessionProfiles().size(), 2);
+        QVERIFY(title->setProperty("text", "R&D <b>laptop</b>"));
+        QVERIFY(width->setProperty("text", "1600"));
+        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        QTRY_VERIFY(!selector);
+        const auto key = prefs->sessionProfile();
+        QCOMPARE(prefs->sessionProfileTitle(key), QString("R&D <b>laptop</b>"));
+        QCOMPARE(prefs->width, 1600);
+
+        selector = window->findChild<QObject*>("sessionProfileSelector");
+        edit = window->findChild<QObject*>("editSessionProfile");
+        remove = window->findChild<QObject*>("deleteSessionProfile");
+        dialog = window->findChild<QObject*>("sessionProfileDialog");
+        QVERIFY(selector && edit && remove && dialog);
+        QCOMPARE(selector->property("currentIndex").toInt(), 3);
+        QCOMPARE(selector->property("displayText").toString(), QString("R&D <b>laptop</b>"));
+        QTRY_VERIFY(selector->property("activeFocus").toBool());
+        QVERIFY(capture("profile-selected.png"));
+        auto popup = selector->property("popup").value<QObject*>();
+        QVERIFY(QMetaObject::invokeMethod(popup, "open"));
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QVERIFY(capture("profile-list.png"));
+        QVERIFY(QMetaObject::invokeMethod(popup, "close"));
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(edit, "clicked"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QCOMPARE(dialog->property("title").toString(), QString("Edit profile"));
+        title = findVisual(window->contentItem(), "profileTitle");
+        save = findVisual(window->contentItem(), "saveSessionProfile");
+        QVERIFY(title && save);
+        QCOMPARE(title->property("text").toString(), QString("R&D <b>laptop</b>"));
+        QVERIFY(title->setProperty("text", "Travel"));
+        QVERIFY(capture("profile-edit.png"));
+        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
+        QTRY_VERIFY(!selector);
+        QCOMPARE(prefs->sessionProfile(), key);
+        QCOMPARE(prefs->sessionProfileTitle(key), QString("Travel"));
+        QCOMPARE(button->property("text").toString(), QString("Travel"));
+        QCOMPARE(menu->property("count").toInt(), 6);
+        QCOMPARE(menuItem(3)->property("text").toString(), QString("Travel"));
+
+        QPointer<QObject> stack = window->findChild<QObject*>("sessionProfileSelector");
+        QVERIFY(QMetaObject::invokeMethod(window, "goBack"));
+        QTRY_VERIFY(!stack);
+        QTRY_VERIFY(qobject_cast<QQuickItem*>(button)->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(button, "clicked"));
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(menuItem(3)->property("checked").toBool());
+        QVERIFY(capture("profile-menu.png"));
+        QVERIFY(QMetaObject::invokeMethod(menuItem(2), "triggered"));
+        QCOMPARE(prefs->sessionProfile(), QString("gaming"));
+        QVERIFY(menuItem(2)->property("checked").toBool());
+        QVERIFY(!menuItem(3)->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(menuItem(3), "triggered"));
+        QCOMPARE(prefs->width, 1600);
+
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(menuItem(5), "triggered"));
+        QTRY_VERIFY((selector = window->findChild<QObject*>("sessionProfileSelector")));
+        remove = window->findChild<QObject*>("deleteSessionProfile");
+        auto confirmation = window->findChild<QObject*>("deleteProfileDialog");
+        QVERIFY(remove && confirmation);
+        QVERIFY(QMetaObject::invokeMethod(remove, "clicked"));
+        QTRY_VERIFY(confirmation->property("opened").toBool());
+        QVERIFY(confirmation->property("text").toString().contains("Travel"));
+        QVERIFY(capture("profile-delete.png"));
+        QVERIFY(QMetaObject::invokeMethod(confirmation, "reject"));
+        QCOMPARE(prefs->sessionProfile(), key);
+        QTRY_VERIFY(!confirmation->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(remove, "clicked"));
+        QTRY_VERIFY(confirmation->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(confirmation, "accept"));
+        QVERIFY(prefs->sessionProfile().isEmpty());
+        QCOMPARE(prefs->sessionProfiles().size(), 2);
+        QCOMPARE(selector->property("currentIndex").toInt(), 0);
+        QCOMPARE(selector->property("count").toInt(), 3);
+        QCOMPARE(prefs->width, 1600);
+        QCOMPARE(menu->property("count").toInt(), 5);
+    }
+
     void transferDialogPresentation()
     {
         auto& engine = m_Engine;

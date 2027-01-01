@@ -1519,6 +1519,41 @@ Valgfri sammenkoblingsimport deler identitet og tillatelser på vertssiden med M
         <translation>Kan ikke lagre profilen</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Navn</translation>
+    </message>
+    <message>
+        <source>New profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Ny profil</translation>
+    </message>
+    <message>
+        <source>Delete profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Slett profil</translation>
+    </message>
+    <message>
+        <source>Manage profiles</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Administrer profiler</translation>
+    </message>
+    <message>
+        <source>Enter a name that no other profile uses.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Skriv inn et navn som ingen annen profil bruker.</translation>
+    </message>
+    <message>
+        <source>Delete the profile &quot;%1&quot;? Your current settings stay as they are.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Slette profilen «%1»? Gjeldende innstillinger forblir som de er.</translation>
+    </message>
+    <message>
+        <source>Unable to delete profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Kan ikke slette profilen</translation>
+    </message>
+    <message>
         <location filename="../gui/SettingsView.qml" line="337"/>
         <source>Native</source>
         <translation>Innebygget</translation>

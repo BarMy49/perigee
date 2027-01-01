@@ -51,11 +51,13 @@ installed Moonlight. Moonlight import is Linux-only.
   light or dark theme.
 - **Desktop browsing.** Save favorites per host, navigate the host and app grids
   with the keyboard, and open tile menus with Shift+F10.
-- **Session profiles.** Switch between Programming, Gaming and **Current
-  settings** from the floating profile button on the computer and app pages, or
-  in Settings. Choosing a profile loads its settings, and while it is selected,
-  settings you change are saved to it. Streams started from the command line use
-  the same settings, and command-line options still override them.
+- **Session profiles.** Create your own profiles in **Settings → Session
+  profile**, and edit, rename or delete any of them, including the starting
+  Programming and Gaming ones. Switch between them and **Current settings** there
+  or from the floating profile button on the computer and app pages. Choosing a
+  profile loads its settings, and while it is selected, settings you change are
+  saved to it. Streams started from the command line use the same settings, and
+  command-line options still override them.
 - **In-stream controls.** Change shortcuts in **Settings → Keyboard shortcuts**:
   select one and press the letter you want, turn it off, or swap letters that
   clash. Open the keyboard-only control panel with **Ctrl+Alt+Shift+O**

@@ -228,7 +228,7 @@ ApplicationWindow {
         SdlGamepadKeyNavigation.notifyWindowFocus(visible && active)
     }
 
-    function navigateTo(url, objectType)
+    function navigateTo(url, objectType, properties)
     {
         var existingItem = stackView.find(function(item, index) {
             return item instanceof objectType
@@ -240,12 +240,13 @@ ApplicationWindow {
         }
         else {
             // Create a new item
-            stackView.push(url)
+            stackView.push(url, properties || {})
         }
     }
 
     SessionProfileButton {
         id: sessionProfileButton
+        onManageRequested: navigateTo("qrc:/gui/SettingsView.qml", SettingsView, {"profilesRequested": true})
         z: 1
         visible: stackView.currentItem instanceof PcView || stackView.currentItem instanceof AppView
         anchors.right: parent.right

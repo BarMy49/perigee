@@ -21,10 +21,17 @@ public:
 
     void reload();
 
-    QVariantMap sessionPreferencesSnapshot() const;
+    Q_INVOKABLE QVariantMap sessionPreferencesSnapshot() const;
     std::unique_ptr<StreamingPreferences> createSessionPreferences() const;
     Q_PROPERTY(QString sessionProfile READ sessionProfile NOTIFY sessionProfileChanged)
     QString sessionProfile() const;
+    Q_PROPERTY(QVariantList sessionProfiles READ sessionProfiles NOTIFY sessionProfilesChanged)
+    QVariantList sessionProfiles() const;
+    Q_INVOKABLE QString sessionProfileTitle(QString name) const;
+    Q_INVOKABLE bool validSessionProfileTitle(QString name, QString title) const;
+    Q_INVOKABLE bool createSessionProfile(QString title, QVariantMap values);
+    Q_INVOKABLE bool renameSessionProfile(QString name, QString title);
+    Q_INVOKABLE bool deleteSessionProfile(QString name);
     Q_INVOKABLE bool selectSessionProfile(QString name);
     Q_INVOKABLE QVariantMap sessionProfileValues(QString name) const;
     Q_INVOKABLE QVariantMap sessionProfileDefaults(QString name) const;
@@ -252,6 +259,7 @@ signals:
     void uiThemeChanged();
     void localShortcutsChanged();
     void sessionProfileChanged();
+    void sessionProfilesChanged();
     void windowModeChanged();
     void framePacingChanged();
     void connectionWarningsChanged();
