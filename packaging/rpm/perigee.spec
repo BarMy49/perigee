@@ -1,5 +1,5 @@
 Name:           perigee
-Version:        7.0.2
+Version:        7.1.0
 Release:        %{?perigee_rpm_release}%{!?perigee_rpm_release:0.1}%{?dist}
 Summary:        Remote desktop and game streaming client based on Moonlight Qt
 License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND Zlib AND LicenseRef-ModeSeven-Font
@@ -83,6 +83,11 @@ appstreamcli validate --no-net --pedantic %{buildroot}%{_datadir}/metainfo/io.gi
 %license %{_licensedir}/perigee/
 
 %changelog
+* Fri Jan 01 2027 Perigee contributors - 7.1.0-1
+- Add session profiles that can be created, renamed and deleted.
+- Redesign the in-stream menu and the keyboard shortcut settings.
+- Catch up with upstream Moonlight Qt: PC identities, Discord status on Linux, renderer, HDR, gamepad and pairing fixes.
+
 * Sat Nov 28 2026 Perigee contributors - 7.0.2-1
 - Catch up with upstream Moonlight Qt: moonlight-common-c update, renderer, audio, gamepad and pairing fixes.
 

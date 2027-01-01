@@ -8,19 +8,19 @@ Connect to Apollo or Sunshine for remote work or play.
 
 ## Download
 
-Get [Perigee 7.0.2](https://github.com/BarMy49/perigee/releases/tag/v7.0.2), or
+Get [Perigee 7.1.0](https://github.com/BarMy49/perigee/releases/tag/v7.1.0), or
 see [all releases](https://github.com/BarMy49/perigee/releases). Releases use
-plain version numbers such as v7.0.2. See the [changelog](CHANGELOG.md) for
+plain version numbers such as v7.1.0. See the [changelog](CHANGELOG.md) for
 what changed in each release. Choose the package for your system.
 
 | Package | Use it on |
 | --- | --- |
-| [Fedora 45 RPM, x86_64](https://github.com/BarMy49/perigee/releases/download/v7.0.2/perigee-7.0.2-1.fc45.x86_64.rpm) | Fedora 45 on Intel or AMD. Supports native Wayland. |
-| [Fedora 44 RPM, x86_64](https://github.com/BarMy49/perigee/releases/download/v7.0.2/perigee-7.0.2-1.fc44.x86_64.rpm) | Fedora 44 on Intel or AMD, with its matching system libraries. |
-| [Fedora 45 RPM, ARM64](https://github.com/BarMy49/perigee/releases/download/v7.0.2/perigee-7.0.2-1.fc45.aarch64.rpm) | Fedora 45 on ARM64. |
-| [Windows installer](https://github.com/BarMy49/perigee/releases/download/v7.0.2/PerigeeSetup-7.0.2.exe) | Windows 10 or 11, x64 or ARM64. |
-| [Windows portable, x64](https://github.com/BarMy49/perigee/releases/download/v7.0.2/PerigeePortable-x64-7.0.2.zip) | Windows 10 or 11 on x64, without installing. |
-| [Windows portable, ARM64](https://github.com/BarMy49/perigee/releases/download/v7.0.2/PerigeePortable-arm64-7.0.2.zip) | Windows 10 or 11 on ARM64, without installing. |
+| [Fedora 45 RPM, x86_64](https://github.com/BarMy49/perigee/releases/download/v7.1.0/perigee-7.1.0-1.fc45.x86_64.rpm) | Fedora 45 on Intel or AMD. Supports native Wayland. |
+| [Fedora 44 RPM, x86_64](https://github.com/BarMy49/perigee/releases/download/v7.1.0/perigee-7.1.0-1.fc44.x86_64.rpm) | Fedora 44 on Intel or AMD, with its matching system libraries. |
+| [Fedora 45 RPM, ARM64](https://github.com/BarMy49/perigee/releases/download/v7.1.0/perigee-7.1.0-1.fc45.aarch64.rpm) | Fedora 45 on ARM64. |
+| [Windows installer](https://github.com/BarMy49/perigee/releases/download/v7.1.0/PerigeeSetup-7.1.0.exe) | Windows 10 or 11, x64 or ARM64. |
+| [Windows portable, x64](https://github.com/BarMy49/perigee/releases/download/v7.1.0/PerigeePortable-x64-7.1.0.zip) | Windows 10 or 11 on x64, without installing. |
+| [Windows portable, ARM64](https://github.com/BarMy49/perigee/releases/download/v7.1.0/PerigeePortable-arm64-7.1.0.zip) | Windows 10 or 11 on ARM64, without installing. |
 
 On Fedora, install the RPM with `sudo dnf install ./PACKAGE.rpm`. On Windows,
 run the installer, or unzip the portable package and start `Perigee.exe`. The
@@ -28,7 +28,7 @@ portable package keeps everything in `perigee-data/` next to `Perigee.exe`.
 
 Every package is built in GitHub Actions from the commit the release is tagged
 on. The release also includes matching Fedora source RPMs and
-[SHA256SUMS](https://github.com/BarMy49/perigee/releases/download/v7.0.2/SHA256SUMS). Check your downloads with
+[SHA256SUMS](https://github.com/BarMy49/perigee/releases/download/v7.1.0/SHA256SUMS). Check your downloads with
 `sha256sum --check --ignore-missing SHA256SUMS`.
 
 The packages are unsigned, so Windows may show a SmartScreen warning. The RPMs
@@ -77,6 +77,9 @@ installed Moonlight. Moonlight import is Linux-only.
   identity. Import Moonlight preferences explicitly, with pairing credentials
   included only if requested. Portable mode uses `perigee-portable.dat` and
   `perigee-data/`. See [identity and import](docs/BRANDING.md).
+- **Discord status.** Discord can show the game you are streaming. This is on by
+  default and can be turned off in Settings with **Discord Rich Presence
+  integration**.
 - **Streaming support.** Hardware decoding, available codecs, audio and gamepad
   support depend on the host, client GPU, drivers and package.
 
