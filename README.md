@@ -58,8 +58,9 @@ installed Moonlight. Moonlight import is Linux-only.
   profile loads its settings, and while it is selected, settings you change are
   saved to it. Streams started from the command line use the same settings, and
   command-line options still override them.
-- **In-stream controls.** Edit optional shortcuts in **Settings → Keyboard
-  shortcuts**. Open the keyboard-only control panel with **Ctrl+Alt+Shift+O**
+- **In-stream controls.** Change shortcuts in **Settings → Keyboard shortcuts**:
+  select one and press the letter you want, turn it off, or swap letters that
+  clash. Open the keyboard-only control panel with **Ctrl+Alt+Shift+O**
   for available actions such as fullscreen, capture, clipboard and statistics.
   **Ctrl+Alt+Shift+Z** always releases capture.
 - **Text clipboard.** Opt in per host from the PC tile menu. With clipboard

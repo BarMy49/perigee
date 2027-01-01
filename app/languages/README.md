@@ -90,3 +90,9 @@ machine-assisted translations with a provenance note.
 User-managed session profiles add seven SettingsView labels (for example "New
 profile" and "Manage profiles") in all 30 catalogs with the same machine-assisted
 provenance, bringing coverage to 188 post-baseline keys.
+
+The shortcut editor adds the `ShortcutEditor` context with 27 keys and removes the
+two instructions it replaces. `ShortcutRow.qml` uses the same context. The two
+settings hints that name Ctrl+Alt+Shift+M and Ctrl+Alt+Shift+S keep their upstream
+text. The application swaps in the current letter when it shows them, so every
+translation must keep that key combination unchanged.

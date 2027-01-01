@@ -28,6 +28,16 @@ Flickable {
         })
     }
 
+    function shortcutHint(action, text, defaultChord) {
+        var shortcuts = StreamingPreferences.localShortcuts
+        for (var index = 0; index < shortcuts.length; index++) {
+            if (shortcuts[index].name === action && shortcuts[index].key !== "") {
+                return text.replace(defaultChord, "Ctrl+Alt+Shift+" + shortcuts[index].key.toUpperCase()) + "\n\n"
+            }
+        }
+        return ""
+    }
+
     AdwaitaPalette {
         id: adwaita
         dark: settingsPage.Material.theme === Material.Dark
@@ -1251,78 +1261,6 @@ Flickable {
         }
 
         PreferencesGroup {
-            width: parent.width - parent.leftPadding - parent.rightPadding
-            title: qsTr("Keyboard shortcuts")
-            padding: 16
-            font.pointSize: 12
-
-            Column {
-                width: parent.width
-                spacing: 8
-
-                Label {
-                    width: parent.width
-                    text: qsTr("Ctrl+Alt+Shift + letter. Empty entries go to the host. Changes apply to the next stream.")
-                    wrapMode: Text.Wrap
-                }
-
-                Repeater {
-                    id: shortcutRows
-                    model: StreamingPreferences.localShortcuts
-                    delegate: RowLayout {
-                        property alias shortcutKey: keyEditor.text
-                        width: parent.width
-                        Label {
-                            text: modelData.label
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                        }
-                        TextField {
-                            id: keyEditor
-                            objectName: "shortcutKey_" + modelData.name
-                            text: modelData.key
-                            readOnly: !modelData.editable
-                            maximumLength: 1
-                            selectByMouse: true
-                            Layout.preferredWidth: 70
-                            Accessible.name: modelData.label
-                            onTextEdited: shortcutError.visible = false
-                        }
-                    }
-                }
-
-                Label {
-                    id: shortcutError
-                    objectName: "shortcutError"
-                    width: parent.width
-                    visible: false
-                    text: qsTr("Unable to save shortcuts") + "\n" + qsTr("Use distinct letters a–z. Q, Z, E and O are reserved.")
-                    wrapMode: Text.Wrap
-                }
-
-                RowLayout {
-                    Button {
-                        objectName: "saveShortcuts"
-                        text: qsTr("Save")
-                        onClicked: {
-                            var keys = []
-                            for (var index = 0; index < shortcutRows.count; index++)
-                                keys.push(shortcutRows.itemAt(index).shortcutKey)
-                            shortcutError.visible = !StreamingPreferences.setLocalShortcuts(keys)
-                        }
-                    }
-                    Button {
-                        objectName: "resetShortcuts"
-                        text: qsTr("Restore defaults")
-                        onClicked: {
-                            shortcutError.visible = !StreamingPreferences.resetLocalShortcuts()
-                        }
-                    }
-                }
-            }
-        }
-
-        PreferencesGroup {
             id: sessionProfileGroupBox
             width: parent.width - parent.leftPadding - parent.rightPadding
             title: qsTr("Session profile")
@@ -1755,12 +1693,11 @@ Flickable {
                 anchors.fill: parent
                 spacing: 5
 
-                CheckBox {
+                DescribedCheckBox {
                     id: absoluteMouseCheck
-                    hoverEnabled: true
                     width: parent.width
                     text: qsTr("Optimize mouse for remote desktop instead of games")
-                    font.pointSize:  12
+                    description: qsTr("This enables seamless mouse control without capturing the client's mouse cursor. It is ideal for remote desktop usage but will not work in most games.")
                     checked: StreamingPreferences.absoluteMouseMode
                     onCheckedChanged: {
                         StreamingPreferences.absoluteMouseMode = checked
@@ -1769,101 +1706,109 @@ Flickable {
                     ToolTip.delay: 1000
                     ToolTip.timeout: 10000
                     ToolTip.visible: hovered
-                    ToolTip.text: qsTr("This enables seamless mouse control without capturing the client's mouse cursor. It is ideal for remote desktop usage but will not work in most games.") + " " +
-                                  qsTr("You can toggle this while streaming using Ctrl+Alt+Shift+M.") + "\n\n" +
+                    ToolTip.text: settingsPage.shortcutHint("mouse", qsTr("You can toggle this while streaming using Ctrl+Alt+Shift+M."), "Ctrl+Alt+Shift+M") +
                                   qsTr("NOTE: Due to a bug in GeForce Experience, this option may not work properly if your host PC has multiple monitors.")
                 }
 
-                Flow {
-                    spacing: 5
+                Column {
                     width: parent.width
+                    spacing: -6
 
-                    CheckBox {
-                        id: captureSysKeysCheck
-                        hoverEnabled: true
-                        text: qsTr("Capture system keyboard shortcuts")
-                        font.pointSize: 12
-                        enabled: SystemProperties.hasDesktopEnvironment
-                        checked: StreamingPreferences.captureSysKeysMode !== StreamingPreferences.CSK_OFF || !SystemProperties.hasDesktopEnvironment
+                    Flow {
+                        spacing: 5
+                        width: parent.width
 
-                        ToolTip.delay: 1000
-                        ToolTip.timeout: 10000
-                        ToolTip.visible: hovered
-                        ToolTip.text: qsTr("This enables the capture of system-wide keyboard shortcuts like Alt+Tab that would normally be handled by the client OS while streaming.") + "\n\n" +
-                                      qsTr("NOTE: Certain keyboard shortcuts like Ctrl+Alt+Del on Windows cannot be intercepted by any application, including Perigee.")
-                    }
+                        CheckBox {
+                            id: captureSysKeysCheck
+                            hoverEnabled: true
+                            text: qsTr("Capture system keyboard shortcuts")
+                            font.pointSize: 12
+                            enabled: SystemProperties.hasDesktopEnvironment
+                            checked: StreamingPreferences.captureSysKeysMode !== StreamingPreferences.CSK_OFF || !SystemProperties.hasDesktopEnvironment
 
-                    AutoResizingComboBox {
-                        // ignore setting the index at first, and actually set it when the component is loaded
-                        Component.onCompleted: {
-                            if (!visible) {
-                                // Do nothing if the control won't even be visible
-                                return
+                            ToolTip.delay: 1000
+                            ToolTip.timeout: 10000
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("NOTE: Certain keyboard shortcuts like Ctrl+Alt+Del on Windows cannot be intercepted by any application, including Perigee.")
+                        }
+
+                        AutoResizingComboBox {
+                            // ignore setting the index at first, and actually set it when the component is loaded
+                            Component.onCompleted: {
+                                if (!visible) {
+                                    // Do nothing if the control won't even be visible
+                                    return
+                                }
+
+                                var saved_syskeysmode = StreamingPreferences.captureSysKeysMode
+                                currentIndex = 0
+                                for (var i = 0; i < captureSysKeysModeListModel.count; i++) {
+                                    var el_syskeysmode = captureSysKeysModeListModel.get(i).val;
+                                    if (saved_syskeysmode === el_syskeysmode) {
+                                        currentIndex = i
+                                        break
+                                    }
+                                }
+
+                                activated(currentIndex)
                             }
 
-                            var saved_syskeysmode = StreamingPreferences.captureSysKeysMode
-                            currentIndex = 0
-                            for (var i = 0; i < captureSysKeysModeListModel.count; i++) {
-                                var el_syskeysmode = captureSysKeysModeListModel.get(i).val;
-                                if (saved_syskeysmode === el_syskeysmode) {
-                                    currentIndex = i
-                                    break
+                            enabled: captureSysKeysCheck.checked && captureSysKeysCheck.enabled
+                            textRole: "text"
+                            model: ListModel {
+                                id: captureSysKeysModeListModel
+                                ListElement {
+                                    text: qsTr("in fullscreen")
+                                    val: StreamingPreferences.CSK_FULLSCREEN
+                                }
+                                ListElement {
+                                    text: qsTr("always")
+                                    val: StreamingPreferences.CSK_ALWAYS
                                 }
                             }
 
-                            activated(currentIndex)
-                        }
+                            function updatePref() {
+                                if (!enabled) {
+                                    StreamingPreferences.captureSysKeysMode = StreamingPreferences.CSK_OFF
+                                }
+                                else {
+                                    StreamingPreferences.captureSysKeysMode = captureSysKeysModeListModel.get(currentIndex).val
+                                }
+                            }
 
-                        enabled: captureSysKeysCheck.checked && captureSysKeysCheck.enabled
-                        textRole: "text"
-                        model: ListModel {
-                            id: captureSysKeysModeListModel
-                            ListElement {
-                                text: qsTr("in fullscreen")
-                                val: StreamingPreferences.CSK_FULLSCREEN
+                            // ::onActivated must be used, as it only listens for when the index is changed by a human
+                            onActivated: {
+                                updatePref()
                             }
-                            ListElement {
-                                text: qsTr("always")
-                                val: StreamingPreferences.CSK_ALWAYS
-                            }
-                        }
 
-                        function updatePref() {
-                            if (!enabled) {
-                                StreamingPreferences.captureSysKeysMode = StreamingPreferences.CSK_OFF
-                            }
-                            else {
-                                StreamingPreferences.captureSysKeysMode = captureSysKeysModeListModel.get(currentIndex).val
+                            // This handles transition of the checkbox state
+                            onEnabledChanged: {
+                                updatePref()
                             }
                         }
+                    }
 
-                        // ::onActivated must be used, as it only listens for when the index is changed by a human
-                        onActivated: {
-                            updatePref()
-                        }
-
-                        // This handles transition of the checkbox state
-                        onEnabledChanged: {
-                            updatePref()
-                        }
+                    Label {
+                        width: parent.width
+                        leftPadding: captureSysKeysCheck.indicator.width + captureSysKeysCheck.spacing + captureSysKeysCheck.leftPadding
+                        bottomPadding: 8
+                        text: qsTr("This enables the capture of system-wide keyboard shortcuts like Alt+Tab that would normally be handled by the client OS while streaming.")
+                        font.pointSize: 10
+                        color: adwaita.dimForeground
+                        opacity: captureSysKeysCheck.enabled ? 1 : 0.5
+                        wrapMode: Text.Wrap
                     }
                 }
 
-                CheckBox {
+                DescribedCheckBox {
                     id: absoluteTouchCheck
-                    hoverEnabled: true
                     width: parent.width
                     text: qsTr("Use touchscreen as a virtual trackpad")
-                    font.pointSize:  12
+                    description: qsTr("When checked, the touchscreen acts like a trackpad. When unchecked, the touchscreen will directly control the mouse pointer.")
                     checked: !StreamingPreferences.absoluteTouchMode
                     onCheckedChanged: {
                         StreamingPreferences.absoluteTouchMode = !checked
                     }
-
-                    ToolTip.delay: 1000
-                    ToolTip.timeout: 5000
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("When checked, the touchscreen acts like a trackpad. When unchecked, the touchscreen will directly control the mouse pointer.")
                 }
 
                 CheckBox {
@@ -1892,6 +1837,10 @@ Flickable {
             }
         }
 
+        ShortcutEditor {
+            width: parent.width - parent.leftPadding - parent.rightPadding
+        }
+
         PreferencesGroup {
             id: gamepadSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
@@ -1903,66 +1852,49 @@ Flickable {
                 anchors.fill: parent
                 spacing: 5
 
-                CheckBox {
+                DescribedCheckBox {
                     id: swapFaceButtonsCheck
                     width: parent.width
                     text: qsTr("Swap A/B and X/Y gamepad buttons")
-                    font.pointSize: 12
+                    description: qsTr("This switches gamepads into a Nintendo-style button layout")
                     checked: StreamingPreferences.swapFaceButtons
                     onCheckedChanged: {
                         StreamingPreferences.swapFaceButtons = checked
                     }
-
-                    ToolTip.delay: 1000
-                    ToolTip.timeout: 5000
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("This switches gamepads into a Nintendo-style button layout")
                 }
 
-                CheckBox {
+                DescribedCheckBox {
                     id: singleControllerCheck
                     width: parent.width
                     text: qsTr("Force gamepad #1 always connected")
-                    font.pointSize:  12
+                    description: qsTr("Forces a single gamepad to always stay connected to the host, even if no gamepads are actually connected to this PC.") + " " +
+                                 qsTr("Only enable this option when streaming a game that doesn't support gamepads being connected after startup.")
                     checked: !StreamingPreferences.multiController
                     onCheckedChanged: {
                         StreamingPreferences.multiController = !checked
                     }
-
-                    ToolTip.delay: 1000
-                    ToolTip.timeout: 5000
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Forces a single gamepad to always stay connected to the host, even if no gamepads are actually connected to this PC.") + " " +
-                                  qsTr("Only enable this option when streaming a game that doesn't support gamepads being connected after startup.")
                 }
 
-                CheckBox {
+                DescribedCheckBox {
                     id: gamepadMouseCheck
-                    hoverEnabled: true
                     width: parent.width
                     text: qsTr("Enable mouse control with gamepads by holding the 'Start' button")
-                    font.pointSize: 12
                     checked: StreamingPreferences.gamepadMouse
                     onCheckedChanged: {
                         StreamingPreferences.gamepadMouse = checked
                     }
                 }
 
-                CheckBox {
+                DescribedCheckBox {
                     id: backgroundGamepadCheck
                     width: parent.width
                     text: qsTr("Process gamepad input when Perigee is in the background")
-                    font.pointSize: 12
+                    description: qsTr("Allows Perigee to capture gamepad inputs even if it's not the current window in focus")
                     visible: SystemProperties.hasDesktopEnvironment
                     checked: StreamingPreferences.backgroundGamepad
                     onCheckedChanged: {
                         StreamingPreferences.backgroundGamepad = checked
                     }
-
-                    ToolTip.delay: 1000
-                    ToolTip.timeout: 5000
-                    ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Allows Perigee to capture gamepad inputs even if it's not the current window in focus")
                 }
             }
         }
@@ -2234,7 +2166,7 @@ Flickable {
                     ToolTip.timeout: 5000
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Display real-time stream performance information while streaming.") + "\n\n" +
-                                  qsTr("You can toggle it at any time while streaming using Ctrl+Alt+Shift+S or Select+L1+R1+X.") + "\n\n" +
+                                  settingsPage.shortcutHint("stats", qsTr("You can toggle it at any time while streaming using Ctrl+Alt+Shift+S or Select+L1+R1+X."), "Ctrl+Alt+Shift+S") +
                                   qsTr("The performance overlay is not supported on Steam Link or Raspberry Pi.")
                 }
             }

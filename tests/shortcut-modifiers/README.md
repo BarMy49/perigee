@@ -47,7 +47,8 @@ nor keyboard grab is overridden: clipboard receive has priority when enabled.
 To resolve it explicitly, assign keyboard grab to a free letter as above.
 
 Preference saves preserve this group; explicit Moonlight import excludes it.
-Settings → Keyboard shortcuts now provides the editor, Save and Restore defaults. Tests cover defaults, empty overrides, reserved
+Settings → Keyboard shortcuts provides the editor, which saves each change as it is
+made, and Restore defaults. It marks the default K overlap on Keyboard capture. Tests cover defaults, empty overrides, reserved
 keys, duplicate bindings, invalid names/letters and on-disk reload/fallback.
 The application-linked preference test in `tests/ui-theme` additionally checks
 save/reload preservation of this group using disposable settings.

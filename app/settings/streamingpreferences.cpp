@@ -496,9 +496,11 @@ QVariantList StreamingPreferences::localShortcuts() const
     QVariantList actions;
     const auto names = LocalShortcuts::actionNames();
     const auto labels = LocalShortcuts::labels();
+    const auto defaults = LocalShortcuts::defaults();
     for (int index = 0; index < names.size(); index++) {
         actions.append(QVariantMap{{"name", names[index]}, {"label", labels[index]},
                                    {"key", localShortcutKeys.value(index)},
+                                   {"defaultKey", defaults[index]},
                                    {"editable", index != 0 && index != 1 && index != 11 && index != 13}});
     }
     return actions;

@@ -70,26 +70,118 @@ private slots:
         QVERIFY(window);
         auto windowCleanup = qScopeGuard([&] { delete window; });
         QVERIFY(QTest::qWaitForWindowExposed(window));
-        auto stats = findVisual(window->contentItem(), "shortcutKey_stats");
-        auto reserved = findVisual(window->contentItem(), "shortcutKey_ungrab");
-        auto save = window->findChild<QObject*>("saveShortcuts");
-        auto reset = window->findChild<QObject*>("resetShortcuts");
-        auto error = window->findChild<QObject*>("shortcutError");
-        QVERIFY(stats && reserved && save && reset && error);
-        QVERIFY(reserved->property("readOnly").toBool());
-        QVERIFY(stats->setProperty("text", "t"));
-        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
-        QCOMPARE(StreamingPreferences::get()->localShortcutKeys[3], QString("t"));
-        QVERIFY(!error->property("visible").toBool());
-        stats = findVisual(window->contentItem(), "shortcutKey_stats");
-        QVERIFY(stats);
-        QVERIFY(stats->setProperty("text", "z"));
-        QVERIFY(QMetaObject::invokeMethod(save, "clicked"));
-        QVERIFY(error->property("visible").toBool());
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto prefs = StreamingPreferences::get();
+        auto item = [&](const QString& name) { return findVisual(window->contentItem(), name); };
+        const auto names = LocalShortcuts::actionNames();
+        auto key = [&](const QString& action) { return prefs->localShortcutKeys[names.indexOf(action)]; };
+        for (const auto& action : names) {
+            QVERIFY2(item("shortcutButton_" + action), qPrintable(action));
+            const bool editable = !QStringList({"quit", "ungrab", "quitAndExit", "controls"}).contains(action);
+            QCOMPARE(item("shortcutButton_" + action)->isEnabled(), editable);
+        }
+        auto editor = item("shortcutEditor");
+        auto reset = item("resetShortcuts");
+        QVERIFY(editor && reset);
+        QVERIFY(!reset->isEnabled());
+        auto record = [&](const QString& action) {
+            item("shortcutButton_" + action)->forceActiveFocus(Qt::TabFocusReason);
+            QTest::keyClick(window, Qt::Key_Return);
+            return editor->property("recordingAction").toString() == action;
+        };
+        const auto chord = Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier;
+
+        QVERIFY(record("stats"));
+        QTest::keyClick(window, Qt::Key_Control, Qt::ControlModifier);
+        QCOMPARE(editor->property("recordingAction").toString(), QString("stats"));
+        QTest::keyClick(window, Qt::Key_T, chord);
+        QCOMPARE(key("stats"), QString("t"));
         QCOMPARE(QSettings().value("localshortcuts/stats").toString(), QString("t"));
+        QCOMPARE(item("shortcutKey_stats")->property("text").toString(), QString("T"));
+        QVERIFY(editor->property("recordingAction").toString().isEmpty());
+        QVERIFY(reset->isEnabled());
+
+        QVERIFY(record("stats"));
+        QTest::keyClick(window, Qt::Key_Z);
+        QVERIFY(item("shortcutMessage_stats")->isVisible());
+        QVERIFY(!item("shortcutConflict_stats")->isVisible());
+        QTest::keyClick(window, Qt::Key_5);
+        QVERIFY(item("shortcutMessage_stats")->isVisible());
+        QCOMPARE(key("stats"), QString("t"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(editor->property("recordingAction").toString().isEmpty());
+        QVERIFY(item("shortcutButton_stats"));
+
+        QVERIFY(record("stats"));
+        QTest::keyClick(window, Qt::Key_M);
+        QCOMPARE(key("stats"), QString("t"));
+        auto conflict = item("shortcutConflict_stats");
+        QVERIFY(conflict->isVisible());
+        QCOMPARE(conflict->property("text").toString(), QString("Swap"));
+        const auto preview = qEnvironmentVariable("PERIGEE_THEME_PREVIEW_DIR");
+        if (!preview.isEmpty()) {
+            QDir().mkpath(preview);
+            QTest::qWait(300);
+            QVERIFY(window->grabWindow().save(preview + "/shortcut-conflict.png"));
+        }
+        QTRY_VERIFY(conflict->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(key("stats"), QString("m"));
+        QCOMPARE(key("mouse"), QString("t"));
+        QObject* settings = editor;
+        while (settings && settings->metaObject()->indexOfMethod("shortcutHint(QVariant,QVariant,QVariant)") < 0) {
+            settings = qobject_cast<QQuickItem*>(settings)->parentItem();
+        }
+        QVERIFY(settings);
+        auto hint = [&](const QString& action) {
+            QVariant text;
+            QMetaObject::invokeMethod(settings, "shortcutHint", Q_RETURN_ARG(QVariant, text),
+                                      Q_ARG(QVariant, action), Q_ARG(QVariant, "Use Ctrl+Alt+Shift+S."),
+                                      Q_ARG(QVariant, "Ctrl+Alt+Shift+S"));
+            return text.toString().trimmed();
+        };
+        QCOMPARE(hint("stats"), QString("Use Ctrl+Alt+Shift+M."));
+
+        QVERIFY(record("stats"));
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QVERIFY(key("stats").isEmpty());
+        QCOMPARE(QSettings().value("localshortcuts/stats").toString(), QString());
+        QVERIFY(QSettings().contains("localshortcuts/stats"));
+        QVERIFY(!item("shortcutKey_stats")->isVisible());
+        QVERIFY(hint("stats").isEmpty());
+
+        QVERIFY(record("stats"));
+        QTest::keyClick(window, Qt::Key_X);
+        QCOMPARE(conflict->property("text").toString(), QString("Replace"));
+        QVERIFY(QMetaObject::invokeMethod(conflict, "clicked"));
+        QCOMPARE(key("stats"), QString("x"));
+        QVERIFY(key("fullscreen").isEmpty());
+
+        QVERIFY(record("stats"));
+        item("shortcutButton_paste")->forceActiveFocus(Qt::TabFocusReason);
+        QVERIFY(editor->property("recordingAction").toString().isEmpty());
+
         QVERIFY(QMetaObject::invokeMethod(reset, "clicked"));
-        QCOMPARE(StreamingPreferences::get()->localShortcutKeys, LocalShortcuts::defaults());
+        QCOMPARE(prefs->localShortcutKeys, LocalShortcuts::defaults());
         QVERIFY(!QSettings().contains("localshortcuts/stats"));
+        QVERIFY(!reset->isEnabled());
+
+        QVERIFY(!item("shortcutRow_keyboardGrab")->property("warning").toString().isEmpty());
+        QVERIFY(record("clipboardReceive"));
+        QTest::keyClick(window, Qt::Key_M);
+        QCOMPARE(item("shortcutConflict_clipboardReceive")->property("text").toString(), QString("Replace"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(record("keyboardGrab"));
+        QKeyEvent cyrillic(QEvent::KeyPress, 0x0418, Qt::NoModifier, 56, 0, 0, QString::fromUtf8("и"));
+        QCoreApplication::sendEvent(window, &cyrillic);
+        QCOMPARE(key("keyboardGrab"), QString("b"));
+        QVERIFY(item("shortcutRow_keyboardGrab")->property("warning").toString().isEmpty());
+        QVERIFY(record("stats"));
+        QTest::keyClick(window, Qt::Key_K);
+        QCOMPARE(item("shortcutConflict_stats")->property("text").toString(), QString("Swap"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(QMetaObject::invokeMethod(reset, "clicked"));
         window->showNormal();
         QTest::qWait(250);
         window->setWidth(720);
@@ -100,11 +192,10 @@ private slots:
         auto versionLabel = window->findChild<QObject*>("versionLabel");
         QVERIFY(versionLabel);
         QVERIFY(!versionLabel->property("visible").toBool());
-        stats = findVisual(window->contentItem(), "shortcutKey_stats");
+        auto stats = item("shortcutButton_stats");
         QVERIFY(stats);
-        QVERIFY(QMetaObject::invokeMethod(stats, "forceActiveFocus"));
-        QTRY_VERIFY(stats->property("activeFocus").toBool());
-        const auto preview = qEnvironmentVariable("PERIGEE_THEME_PREVIEW_DIR");
+        stats->forceActiveFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(stats->hasActiveFocus());
         if (!preview.isEmpty()) {
             QDir().mkpath(preview);
             QTest::qWait(200);
