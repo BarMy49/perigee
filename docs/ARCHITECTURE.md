@@ -265,9 +265,15 @@ scancode bitset consumes local action keys, repeats and releases. Missing releas
 are cleared on a fresh press. Focus loss or primary status closes the panel;
 primary warnings prevent opening it. Pointer/gamepad routing stays unchanged.
 
-The complete localized panel is shaped into one bounded CPU surface before the
-SDL loop starts. Opening duplicates that cached surface; there is no Qt event pump,
-worker/window crossover, per-frame text rendering or new overlay/DRM plane.
+The complete localized panel is drawn by `commandpanel.cpp` into one CPU surface
+before the SDL loop starts: a dark card with numbered keys, mirrored for
+right-to-left languages, with transparent margins so renderers keep placing the
+status slot in the bottom-left corner. Opening duplicates that cached surface.
+The panel grows with the output height (up to three times) and shrinks to fit
+small windows, so opening it after a size change redraws the cached surface once,
+on the main thread and outside the overlay lock that decoder threads take. There
+is no Qt event pump, worker/window crossover, per-frame text rendering or new
+overlay/DRM plane.
 Notifications retain their original deadlines beneath the panel and warnings.
 A separate fill pass ensures light glyphs over the black text outline; pixel checks
 cover Unicode surfaces. Renderer ownership and the media pipeline stay unchanged.

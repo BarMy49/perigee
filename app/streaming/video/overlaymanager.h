@@ -10,6 +10,8 @@
 #include "SDL_compat.h"
 #include <SDL_ttf.h>
 
+#include "commandpanel.h"
+
 namespace Overlay {
 
 enum OverlayType {
@@ -43,7 +45,8 @@ public:
     SDL_Surface* getUpdatedOverlaySurface(OverlayType type);
 
     void setOverlayRenderer(IOverlayRenderer* renderer);
-    void prepareCommandPanel(const QString& text);
+    void prepareCommandPanel(const CommandPanel& panel);
+    void fitCommandPanel(const QSize& outputSize, qreal pixelRatio);
     bool setCommandPanelVisible(bool visible);
     bool isCommandPanelVisible() const;
     void prepareNotifications(const QStringList& texts);
@@ -70,6 +73,8 @@ private:
     std::atomic<bool> m_NotificationActive{false};
     std::atomic<bool> m_CommandPanelActive{false};
     char m_CommandPanelText[1024] = {};
+    CommandPanel m_CommandPanel;
+    qreal m_CommandPanelScale = 1;
     SDL_Surface* m_CommandPanelSurface = nullptr;
     Uint32 m_NotificationDeadline = 0;
     char m_NotificationText[1024] = {};

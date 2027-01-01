@@ -182,15 +182,30 @@ void OverlayManager::setOverlayRenderer(IOverlayRenderer* renderer)
     m_Renderer = renderer;
 }
 
-void OverlayManager::prepareCommandPanel(const QString& text)
+void OverlayManager::prepareCommandPanel(const CommandPanel& panel)
 {
     std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
     SDL_FreeSurface(m_CommandPanelSurface);
     m_CommandPanelSurface = nullptr;
-    const auto utf8 = text.toUtf8();
+    const auto utf8 = panel.toText().toUtf8();
     if (utf8.size() >= int(sizeof(m_CommandPanelText))) return;
     SDL_utf8strlcpy(m_CommandPanelText, utf8.constData(), sizeof(m_CommandPanelText));
-    m_CommandPanelSurface = renderNotification(m_CommandPanelText);
+    m_CommandPanel = panel;
+    m_CommandPanelScale = 1;
+    m_CommandPanelSurface = renderCommandPanel(panel, m_CommandPanelScale);
+}
+
+void OverlayManager::fitCommandPanel(const QSize& outputSize, qreal pixelRatio)
+{
+    if (!m_CommandPanelSurface) return;
+    const qreal scale = commandPanelScale(m_CommandPanel, outputSize, pixelRatio);
+    if (qFuzzyCompare(scale, m_CommandPanelScale)) return;
+    SDL_Surface* surface = renderCommandPanel(m_CommandPanel, scale);
+    if (!surface) return;
+    std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
+    SDL_FreeSurface(m_CommandPanelSurface);
+    m_CommandPanelSurface = surface;
+    m_CommandPanelScale = scale;
 }
 
 bool OverlayManager::isCommandPanelVisible() const

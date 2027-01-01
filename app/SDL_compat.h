@@ -18,6 +18,10 @@ typedef struct SDL_FRect
 } SDL_FRect;
 #endif
 
+#if !SDL_VERSION_ATLEAST(2, 26, 0)
+#define SDL_GetWindowSizeInPixels SDL_GetWindowSize
+#endif
+
 #ifndef SDL_HINT_VIDEO_X11_FORCE_EGL
 #define SDL_HINT_VIDEO_X11_FORCE_EGL "SDL_VIDEO_X11_FORCE_EGL"
 #endif

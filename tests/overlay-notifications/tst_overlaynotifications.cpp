@@ -19,6 +19,39 @@ public:
     void notifyOverlayUpdated(Overlay::OverlayType) override { updates++; }
 };
 
+static Overlay::CommandPanel localizedPanel()
+{
+    const auto labels = LocalShortcuts::labels();
+    Overlay::CommandPanel panel{labels[13], "Ctrl+Alt+Shift+O", {},
+                                QCoreApplication::translate("StreamControls", "Esc: Close")};
+    const int actions[] = {0, 2, 1, 4, 8, 9, 3, 12};
+    for (int index = 0; index < 8; index++) {
+        panel.items.append({QString::number(index + 1), labels[actions[index]], index == 0});
+    }
+    return panel;
+}
+
+static QImage takePanelImage(Overlay::OverlayManager& manager)
+{
+    SDL_Surface* surface = manager.getUpdatedOverlaySurface(Overlay::OverlayStatusUpdate);
+    if (!surface) return QImage();
+    const QImage image = QImage(static_cast<const uchar*>(surface->pixels), surface->w, surface->h,
+                                surface->pitch, QImage::Format_ARGB32).copy();
+    SDL_FreeSurface(surface);
+    return image;
+}
+
+static int destructivePixels(const QImage& image, int firstColumn, int lastColumn)
+{
+    int count = 0;
+    for (int row = 0; row < image.height(); row++) {
+        for (int column = firstColumn; column < lastColumn; column++) {
+            if (image.pixelColor(column, row) == QColor(0xc0, 0x1c, 0x28)) count++;
+        }
+    }
+    return count;
+}
+
 class OverlayNotificationsTest : public QObject
 {
     Q_OBJECT
@@ -32,29 +65,90 @@ private slots:
             QTranslator translator;
             QVERIFY(translator.load(directory.filePath(catalog)));
             QCoreApplication::installTranslator(&translator);
-            const auto labels = LocalShortcuts::labels();
-            QStringList lines{labels[13], "Ctrl+Alt+Shift+O"};
-            const int actions[] = {0, 2, 1, 4, 8, 9, 3, 12};
-            for (int index = 0; index < 8; index++) lines.append(QString::number(index + 1) + "  " + labels[actions[index]]);
-            lines.append(QCoreApplication::translate("StreamControls", "Esc: Close"));
+            const auto panel = localizedPanel();
             QCoreApplication::removeTranslator(&translator);
+            QVERIFY2(panel.closeHint.startsWith("Esc: "), qPrintable(catalog));
             TestRenderer renderer;
             Overlay::OverlayManager manager;
             manager.setOverlayRenderer(&renderer);
-            manager.prepareCommandPanel(lines.join('\n'));
+            manager.prepareCommandPanel(panel);
             QVERIFY2(manager.setCommandPanelVisible(true), qPrintable(catalog));
-            SDL_Surface* surface = manager.getUpdatedOverlaySurface(Overlay::OverlayStatusUpdate);
-            QVERIFY(surface);
-            QVERIFY(surface->w <= 1024 && surface->h <= 2048);
-            SDL_FreeSurface(surface);
+            const QImage image = takePanelImage(manager);
+            QVERIFY(!image.isNull());
+            QVERIFY2(image.width() <= 1024 && image.height() <= 720, qPrintable(catalog));
+            QCOMPARE(image.pixelColor(0, image.height() - 1).alpha(), 0);
+            const bool mirrored = catalog.contains("he.") || catalog.contains("ckb.");
+            QCOMPARE(panel.title.isRightToLeft(), mirrored);
+            const int middle = image.width() / 2;
+            QVERIFY2(destructivePixels(image, mirrored ? middle : 0, mirrored ? image.width() : middle) > 200, qPrintable(catalog));
+            QCOMPARE(destructivePixels(image, mirrored ? 0 : middle, mirrored ? middle : image.width()), 0);
         }
+    }
+
+    void panelFitsOutput_data()
+    {
+        QTest::addColumn<QSize>("output");
+        QTest::addColumn<qreal>("pixelRatio");
+        QTest::addColumn<qreal>("expectedScale");
+        QTest::newRow("unknown") << QSize() << qreal(1) << qreal(1);
+        QTest::newRow("720p") << QSize(1280, 720) << qreal(1) << qreal(1);
+        QTest::newRow("1080p") << QSize(1920, 1080) << qreal(1) << qreal(1);
+        QTest::newRow("4k") << QSize(3840, 2160) << qreal(1) << qreal(2);
+        QTest::newRow("8k") << QSize(7680, 4320) << qreal(1) << qreal(3);
+        QTest::newRow("scaled-window") << QSize(2560, 1440) << qreal(2) << qreal(2);
+        QTest::newRow("small-window") << QSize(640, 360) << qreal(1) << qreal(0);
+        QTest::newRow("narrow-window") << QSize(300, 900) << qreal(1) << qreal(0);
+    }
+
+    void panelFitsOutput()
+    {
+        QFETCH(QSize, output);
+        QFETCH(qreal, pixelRatio);
+        QFETCH(qreal, expectedScale);
+        const auto panel = localizedPanel();
+        const qreal scale = Overlay::commandPanelScale(panel, output, pixelRatio);
+        if (expectedScale > 0) QCOMPARE(scale, expectedScale);
+        else QVERIFY(scale > 0 && scale < 1);
+
+        TestRenderer renderer;
+        Overlay::OverlayManager manager;
+        manager.setOverlayRenderer(&renderer);
+        manager.prepareCommandPanel(panel);
+        QElapsedTimer rendering;
+        rendering.start();
+        manager.fitCommandPanel(output, pixelRatio);
+        qInfo() << "Stream menu CPU render milliseconds:" << rendering.elapsed();
+        QCOMPARE(renderer.updates, 0);
+        QVERIFY(manager.setCommandPanelVisible(true));
+        const QImage image = takePanelImage(manager);
+        QVERIFY(!image.isNull());
+        if (!output.isEmpty()) QVERIFY(image.width() <= output.width() && image.height() <= output.height());
+    }
+
+    void panelSkipsUnavailableActions()
+    {
+        auto panel = localizedPanel();
+        TestRenderer renderer;
+        Overlay::OverlayManager manager;
+        manager.setOverlayRenderer(&renderer);
+        manager.prepareCommandPanel(panel);
+        QVERIFY(manager.setCommandPanelVisible(true));
+        const int fullHeight = takePanelImage(manager).height();
+        manager.setCommandPanelVisible(false);
+        panel.items.remove(4, 2);
+        manager.prepareCommandPanel(panel);
+        QVERIFY(manager.setCommandPanelVisible(true));
+        const int reducedHeight = takePanelImage(manager).height();
+        QVERIFY(reducedHeight > 0 && reducedHeight < fullHeight);
     }
 
     void persistentCommandPanel()
     {
         TestRenderer renderer;
         Overlay::OverlayManager manager;
-        manager.prepareCommandPanel("Stream controls\n1 Disconnect\nEsc: Close");
+        const Overlay::CommandPanel panel{"Stream controls", "Ctrl+Alt+Shift+O", {{"1", "Disconnect", true}}, "Esc: Close"};
+        const QString panelText("Stream controls\nCtrl+Alt+Shift+O\n1  Disconnect\nEsc: Close");
+        manager.prepareCommandPanel(panel);
         QVERIFY(!manager.setCommandPanelVisible(true));
         manager.setOverlayRenderer(&renderer);
         QVERIFY(manager.setCommandPanelVisible(true));
@@ -68,7 +162,7 @@ private slots:
         QCOMPARE(renderer.updates, updates);
         manager.showNotification("Clipboard sent to host", 100);
         QCOMPARE(QString::fromUtf8(manager.getOverlayText(Overlay::OverlayStatusUpdate)),
-                 QString("Stream controls\n1 Disconnect\nEsc: Close"));
+                 panelText);
         manager.expireNotification(10000);
         QVERIFY(manager.isCommandPanelVisible());
         manager.updateOverlayText(Overlay::OverlayStatusUpdate, "Connection warning");
