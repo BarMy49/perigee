@@ -1782,6 +1782,41 @@
             <translation>نەتوانرا پرۆفایل پاشەکەوت بکرێت</translation>
             <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
         </message>
+    <message>
+        <source>Name</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ناو</translation>
+    </message>
+    <message>
+        <source>New profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>پرۆفایلی نوێ</translation>
+    </message>
+    <message>
+        <source>Delete profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>سڕینەوەی پرۆفایل</translation>
+    </message>
+    <message>
+        <source>Manage profiles</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>بەڕێوەبردنی پرۆفایلەکان</translation>
+    </message>
+    <message>
+        <source>Enter a name that no other profile uses.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ناوێک بنووسە کە هیچ پرۆفایلێکی تر بەکاری نەهێنێت.</translation>
+    </message>
+    <message>
+        <source>Delete the profile &quot;%1&quot;? Your current settings stay as they are.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>پرۆفایلی «%1» بسڕدرێتەوە؟ ڕێکخستنە ئێستاکانت وەک خۆیان دەمێننەوە.</translation>
+    </message>
+    <message>
+        <source>Unable to delete profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>نەتوانرا پرۆفایل بسڕدرێتەوە</translation>
+    </message>
         <message>
             <source>Width</source>
             <translation>پانی</translation>

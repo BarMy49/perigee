@@ -1519,6 +1519,41 @@ Optional pairing import shares host-side identity and permissions with Moonlight
         <translation>சுயவிவரத்தைச் சேமிக்க முடியவில்லை</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>பெயர்</translation>
+    </message>
+    <message>
+        <source>New profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>புதிய சுயவிவரம்</translation>
+    </message>
+    <message>
+        <source>Delete profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>சுயவிவரத்தை நீக்கு</translation>
+    </message>
+    <message>
+        <source>Manage profiles</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>சுயவிவரங்களை நிர்வகி</translation>
+    </message>
+    <message>
+        <source>Enter a name that no other profile uses.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>வேறு எந்த சுயவிவரமும் பயன்படுத்தாத பெயரை உள்ளிடவும்.</translation>
+    </message>
+    <message>
+        <source>Delete the profile &quot;%1&quot;? Your current settings stay as they are.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>&quot;%1&quot; சுயவிவரத்தை நீக்கவா? உங்கள் தற்போதைய அமைப்புகள் அப்படியே இருக்கும்.</translation>
+    </message>
+    <message>
+        <source>Unable to delete profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>சுயவிவரத்தை நீக்க முடியவில்லை</translation>
+    </message>
+    <message>
         <location filename="../gui/SettingsView.qml" line="337"/>
         <source>Native</source>
         <translation>பழமை</translation>

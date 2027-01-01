@@ -1520,6 +1520,41 @@ Pasirenkamas susiejimas importuojant bendrina pagrindinio kompiuterio tapatybę 
         <translation>Nepavyko išsaugoti profilio</translation>
     </message>
     <message>
+        <source>Name</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Pavadinimas</translation>
+    </message>
+    <message>
+        <source>New profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Naujas profilis</translation>
+    </message>
+    <message>
+        <source>Delete profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Ištrinti profilį</translation>
+    </message>
+    <message>
+        <source>Manage profiles</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Tvarkyti profilius</translation>
+    </message>
+    <message>
+        <source>Enter a name that no other profile uses.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Įveskite pavadinimą, kurio nenaudoja kitas profilis.</translation>
+    </message>
+    <message>
+        <source>Delete the profile &quot;%1&quot;? Your current settings stay as they are.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Ištrinti profilį „%1“? Dabartinės nuostatos liks tokios pačios.</translation>
+    </message>
+    <message>
+        <source>Unable to delete profile</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Nepavyko ištrinti profilio</translation>
+    </message>
+    <message>
         <location filename="../gui/SettingsView.qml" line="337"/>
         <source>Native</source>
         <translation type="unfinished"></translation>

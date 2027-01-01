@@ -117,6 +117,14 @@ with that profile's. Profiles are no longer an overlay applied only to new GUI
 sessions: the selected profile and the current settings hold the same twelve
 fields, and Current settings means no profile. CLI options still apply on top.
 
+### ADR-006 user-directed custom profiles, 2027-01-01
+
+The user asked for customizable and renameable profiles because Programming and
+Gaming are not enough. Profiles are now a user-managed list with create, edit,
+rename and delete; Programming and Gaming are only the initial entries. The twelve
+fields and the save/load behavior above are unchanged. Earlier versions ignore
+custom profiles and treat a selected one as no profile.
+
 ## ADR-007: verified text clipboard and optional existing SFTP
 
 - **Date/status:** 2026-10-25; accepted, not implemented; user selected per-host

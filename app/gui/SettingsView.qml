@@ -16,6 +16,7 @@ Flickable {
     signal languageChanged()
 
     property bool profileReloaded: false
+    property bool profilesRequested: false
     property real restoredContentY: 0
 
     function reloadProfileSettings() {
@@ -118,13 +119,22 @@ Flickable {
             color: profileDialog.Material.theme === Material.Light ? "#fafafa" : "#303030"
             radius: 8
         }
-        property string profileName: ""
+        property string profileKey: ""
         property var values: ({})
-        title: qsTr("Edit profile")
+        title: profileKey === "" ? qsTr("New profile") : qsTr("Edit profile")
         standardButtons: Dialog.Cancel
+        function edit(key) {
+            profileKey = key
+            values = key === "" ? StreamingPreferences.sessionPreferencesSnapshot() :
+                                  StreamingPreferences.sessionProfileValues(key)
+            profileTitle.text = key === "" ? "" : StreamingPreferences.sessionProfileTitle(key)
+            profileDialogError.text = ""
+            profileScroll.contentItem.contentY = 0
+            open()
+        }
         onOpened: {
-            profileDialogError.visible = false
-            profileWidth.forceActiveFocus()
+            profileTitle.forceActiveFocus()
+            profileTitle.selectAll()
         }
         Connections {
             target: settingsPage.Window.window
@@ -141,7 +151,16 @@ Flickable {
                     flick.contentY = Math.min(Math.max(0, flick.contentHeight - flick.height), position.y + item.height - flick.height)
             }
         }
+        function showError(message) {
+            profileDialogError.text = message
+            profileScroll.contentItem.contentY = 0
+        }
         function saveProfile() {
+            if (!StreamingPreferences.validSessionProfileTitle(profileKey, profileTitle.text)) {
+                showError(qsTr("Enter a name that no other profile uses."))
+                profileTitle.forceActiveFocus()
+                return
+            }
             var draft = Object.assign({}, values)
             draft.width = profileWidth.text
             draft.height = profileHeight.text
@@ -155,11 +174,14 @@ Flickable {
             draft.videodec = profileDecoder.currentIndex
             draft.audiocfg = profileAudio.currentIndex
             draft.windowmode = profileWindow.currentIndex
-            if (StreamingPreferences.saveSessionProfile(profileName, draft)) {
+            var saved = profileKey === "" ? StreamingPreferences.createSessionProfile(profileTitle.text, draft) :
+                                            StreamingPreferences.saveSessionProfile(profileKey, draft) &&
+                                            StreamingPreferences.renameSessionProfile(profileKey, profileTitle.text)
+            if (saved) {
                 accept()
-                if (profileName === StreamingPreferences.sessionProfile) settingsPage.reloadProfileSettings()
+                if (profileKey === "" || profileKey === StreamingPreferences.sessionProfile) settingsPage.reloadProfileSettings()
             }
-            else profileDialogError.visible = true
+            else showError(qsTr("Unable to save profile"))
         }
         ScrollView {
             id: profileScroll
@@ -172,9 +194,26 @@ Flickable {
             ColumnLayout {
                 id: profileFields
                 width: profileScroll.availableWidth
+                Label {
+                    id: profileDialogError
+                    objectName: "profileSaveError"
+                    visible: text !== ""
+                    color: adwaita.errorForeground
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
+                    Label { text: qsTr("Name") }
+                    TextField {
+                        id: profileTitle
+                        objectName: "profileTitle"
+                        maximumLength: 40
+                        selectByMouse: true
+                        Layout.fillWidth: true
+                        onAccepted: profileDialog.saveProfile()
+                    }
                     Label { text: qsTr("Width") }
                     TextField { id: profileWidth; objectName: "profileWidth"; text: profileDialog.values.width || ""; selectByMouse: true; Layout.fillWidth: true }
                     Label { text: qsTr("Height") }
@@ -216,18 +255,11 @@ Flickable {
                 CheckBox { id: profileChroma; text: "YUV 4:4:4"; checked: !!profileDialog.values.yuv444 }
                 CheckBox { id: profileVsync; text: qsTr("V-Sync"); checked: !!profileDialog.values.vsync }
                 CheckBox { id: profilePacing; objectName: "profilePacing"; text: qsTr("Frame pacing"); checked: !!profileDialog.values.framepacing }
-                Label {
-                    id: profileDialogError
-                    objectName: "profileSaveError"
-                    text: qsTr("Unable to save profile")
-                    visible: false
-                    wrapMode: Text.Wrap
-                    Layout.fillWidth: true
-                }
                 Button {
                     text: qsTr("Restore defaults")
                     objectName: "restoreSessionProfile"
-                    onClicked: profileDialog.values = StreamingPreferences.sessionProfileDefaults(profileDialog.profileName)
+                    visible: profileDialog.profileKey === "programming" || profileDialog.profileKey === "gaming"
+                    onClicked: profileDialog.values = StreamingPreferences.sessionProfileDefaults(profileDialog.profileKey)
                 }
             }
         }
@@ -243,10 +275,34 @@ Flickable {
         }
     }
 
+    NavigableMessageDialog {
+        id: deleteProfileDialog
+        objectName: "deleteProfileDialog"
+        background: Rectangle {
+            color: deleteProfileDialog.Material.theme === Material.Light ? "#fafafa" : "#303030"
+            radius: 8
+        }
+        property string profileKey: ""
+        property string profileName: ""
+        text: qsTr("Delete the profile \"%1\"? Your current settings stay as they are.").arg(profileName)
+        textFormat: Text.PlainText
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: {
+            profileError.text = StreamingPreferences.deleteSessionProfile(profileKey) ? "" : qsTr("Unable to delete profile")
+        }
+    }
+
     StackView.onActivated: {
         // This enables Tab and BackTab based navigation rather than arrow keys.
         // It is required to shift focus between controls on the settings page.
         SdlGamepadKeyNavigation.setUiNavMode(true)
+
+        if (profilesRequested) {
+            var groupTop = sessionProfileGroupBox.mapToItem(contentItem, 0, 0).y
+            contentY = Math.max(0, Math.min(groupTop - 16, contentHeight - height))
+            sessionProfileSelector.forceActiveFocus(Qt.TabFocusReason)
+            return
+        }
 
         // Highlight the first item if a gamepad is connected
         if (SdlGamepadKeyNavigation.getConnectedGamepads() > 0) {
@@ -1267,6 +1323,7 @@ Flickable {
         }
 
         PreferencesGroup {
+            id: sessionProfileGroupBox
             width: parent.width - parent.leftPadding - parent.rightPadding
             title: qsTr("Session profile")
             padding: 16
@@ -1281,32 +1338,76 @@ Flickable {
                 AutoResizingComboBox {
                     id: sessionProfileSelector
                     objectName: "sessionProfileSelector"
-                    Component.onCompleted: recalculateWidth()
-                    model: [qsTr("Current settings"), qsTr("Programming"), qsTr("Gaming")]
-                    currentIndex: StreamingPreferences.sessionProfile === "programming" ? 1 :
-                                  StreamingPreferences.sessionProfile === "gaming" ? 2 : 0
+                    textRole: "name"
+                    delegate: ItemDelegate {
+                        width: ListView.view.width
+                        highlighted: sessionProfileSelector.highlightedIndex === index
+                        text: modelData.name
+                        contentItem: Label {
+                            text: modelData.name
+                            textFormat: Text.PlainText
+                            font.bold: sessionProfileSelector.currentIndex === index
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                    function showSelected() {
+                        currentIndex = Math.max(0, model.findIndex(function(profile) {
+                            return profile.key === StreamingPreferences.sessionProfile
+                        }))
+                    }
+                    function refresh() {
+                        model = [{"key": "", "name": StreamingPreferences.sessionProfileTitle("")}]
+                                .concat(StreamingPreferences.sessionProfiles)
+                        showSelected()
+                        recalculateWidth()
+                    }
+                    Component.onCompleted: refresh()
                     onActivated: {
-                        var name = ["", "programming", "gaming"][currentIndex]
-                        profileError.visible = !StreamingPreferences.selectSessionProfile(name)
-                        if (!profileError.visible && name !== "") settingsPage.reloadProfileSettings()
+                        var key = model[currentIndex].key
+                        var selected = StreamingPreferences.selectSessionProfile(key)
+                        profileError.text = selected ? "" : qsTr("Unable to save profile")
+                        if (!selected) showSelected()
+                        else if (key !== "") settingsPage.reloadProfileSettings()
+                    }
+                    Connections {
+                        target: StreamingPreferences
+                        function onSessionProfilesChanged() { sessionProfileSelector.refresh() }
+                        function onSessionProfileChanged() { sessionProfileSelector.showSelected() }
                     }
                 }
-                Button {
-                    objectName: "editSessionProfile"
-                    text: qsTr("Edit profile")
-                    enabled: sessionProfileSelector.currentIndex > 0
-                    onClicked: {
-                        profileDialog.profileName = ["", "programming", "gaming"][sessionProfileSelector.currentIndex]
-                        profileDialog.values = StreamingPreferences.sessionProfileValues(profileDialog.profileName)
-                        profileDialog.open()
+                Flow {
+                    width: parent.width
+                    spacing: 8
+                    Button {
+                        objectName: "newSessionProfile"
+                        text: qsTr("New profile")
+                        onClicked: profileDialog.edit("")
+                    }
+                    Button {
+                        objectName: "editSessionProfile"
+                        text: qsTr("Edit profile")
+                        enabled: sessionProfileSelector.currentIndex > 0
+                        onClicked: profileDialog.edit(sessionProfileSelector.model[sessionProfileSelector.currentIndex].key)
+                    }
+                    Button {
+                        objectName: "deleteSessionProfile"
+                        text: qsTr("Delete profile")
+                        enabled: sessionProfileSelector.currentIndex > 0
+                        onClicked: {
+                            var profile = sessionProfileSelector.model[sessionProfileSelector.currentIndex]
+                            deleteProfileDialog.profileKey = profile.key
+                            deleteProfileDialog.profileName = profile.name
+                            deleteProfileDialog.open()
+                        }
                     }
                 }
                 Label {
                     id: profileError
-                    visible: false
+                    visible: text !== ""
+                    color: adwaita.errorForeground
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: qsTr("Unable to save profile")
                 }
             }
         }

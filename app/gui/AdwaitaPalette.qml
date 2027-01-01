@@ -17,6 +17,7 @@ QtObject {
     readonly property color buttonHover: dark ? "#1affffff" : "#12000006"
     readonly property color successForeground: dark ? "#8ff0a4" : "#1b7a4c"
     readonly property color warningForeground: dark ? "#f8e45c" : "#8a5d00"
+    readonly property color errorForeground: dark ? "#ff7b63" : "#c01c28"
     readonly property color neutralForeground: dark ? "#9a9996" : "#77767b"
     readonly property color buttonPressed: dark ? "#33ffffff" : "#24000006"
 }

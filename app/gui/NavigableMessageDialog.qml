@@ -6,6 +6,7 @@ NavigableDialog {
     id: dialog
 
     property alias text: dialogLabel.dialogText
+    property alias textFormat: dialogLabel.textFormat
     property alias showSpinner: dialogSpinner.visible
     property alias imageSrc: dialogImage.iconSource
 
