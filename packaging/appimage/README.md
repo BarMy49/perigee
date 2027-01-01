@@ -39,8 +39,10 @@ The default compiler/LTO job count is now one. PERIGEE_BUILD_JOBS controls both;
 invalid values fail before build outputs are created. This job-control adjustment
 does not change optimization or rebuild the already accepted development image.
 
-`tools.json` records official linuxdeploy/plugin/runtime release revisions, asset IDs and
-SHA256 digests checked on 2026-11-10. URLs use the upstream continuous release;
+`tools.json` records official linuxdeploy/plugin/runtime release revisions and SHA256
+digests. linuxdeploy uses a fixed release (checked on 2027-01-01), because its
+continuous release is rebuilt often, even without source changes. The Qt plugin and
+runtime use their upstream continuous releases, with asset IDs checked on 2026-11-10;
 if upstream replaces an asset, download verification fails closed. Cache the
 reviewed tools for reproducible use, or explicitly review new tools and update
 this manifest. Digest pinning does not guarantee future asset availability.

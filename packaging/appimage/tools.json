@@ -1,11 +1,10 @@
 [
   {
     "name": "linuxdeploy-x86_64.AppImage",
-    "url": "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage",
-    "sha256": "df908b19f1ed1cdafa79508d415aa12d6c56ce4d56d4149aa8c09286718706e5",
-    "revision": "07333c6e942c7d71782b66be924c5d867f9dfdfc",
-    "repository": "linuxdeploy/linuxdeploy",
-    "asset_id": 699514588
+    "url": "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage",
+    "sha256": "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d",
+    "revision": "cc7b86472c3caa3fd729b9dc502fd2aa78394257",
+    "repository": "linuxdeploy/linuxdeploy"
   },
   {
     "name": "linuxdeploy-plugin-qt-x86_64.AppImage",
