@@ -219,6 +219,7 @@ SOURCES += \
     settings/mappingmanager.cpp \
     gui/sdlgamepadkeynavigation.cpp \
     streaming/video/overlaymanager.cpp \
+    streaming/video/commandpanel.cpp \
     backend/systemproperties.cpp \
     wm.cpp
 
@@ -268,6 +269,7 @@ HEADERS += \
     settings/mappingmanager.h \
     gui/sdlgamepadkeynavigation.h \
     streaming/video/overlaymanager.h \
+    streaming/video/commandpanel.h \
     backend/systemproperties.h
 
 # Platform-specific renderers and decoders

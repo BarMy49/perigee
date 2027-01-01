@@ -159,13 +159,14 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     const KeyCombo panelActions[] = {KeyComboQuit, KeyComboToggleFullScreen, KeyComboUngrabInput,
                                     KeyComboToggleMouseMode, KeyComboClipboardSend, KeyComboClipboardReceive,
                                     KeyComboToggleStatsOverlay, KeyComboToggleKeyboardGrab};
-    QStringList panelText{labels[KeyComboControls], "Ctrl+Alt+Shift+O"};
+    Overlay::CommandPanel panel{labels[KeyComboControls], "Ctrl+Alt+Shift+O", {},
+                                QCoreApplication::translate("StreamControls", "Esc: Close")};
     for (int index = 0; index < 8; index++) {
-        if (m_SpecialKeyCombos[panelActions[index]].enabled)
-            panelText.append(QString::number(index + 1) + "  " + labels[panelActions[index]]);
+        const KeyCombo action = panelActions[index];
+        if (m_SpecialKeyCombos[action].enabled)
+            panel.items.append({QString::number(index + 1), labels[action], action == KeyComboQuit});
     }
-    panelText.append(QCoreApplication::translate("StreamControls", "Esc: Close"));
-    Session::get()->getOverlayManager().prepareCommandPanel(panelText.join('\n'));
+    Session::get()->getOverlayManager().prepareCommandPanel(panel);
 
     m_OldIgnoreDevices = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
     m_OldIgnoreDevicesExcept = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT);

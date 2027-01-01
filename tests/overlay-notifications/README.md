@@ -33,7 +33,9 @@ See [clipboard feedback evidence](https://github.com/BarMy49/perigee/blob/18c34b
 
 The command-panel cases additionally check persistent visibility, warning
 preemption without reopening, notification coexistence, absent-renderer refusal,
-and a complete eight-action panel in all 30 compiled locales. Glyph contrast
+and a complete eight-action panel in all 30 compiled locales. They check that the
+card fits a 1280x720 output, keeps a transparent margin, mirrors for right-to-left
+languages, scales for 4K, 8K and scaled windows, and shrinks for small ones. Glyph contrast
 checks require light opaque pixels in each Unicode sample; text rendering uses
 separate outline and fill passes. This catches black-only surfaces that a simple
 nonempty-pixel check would miss. Panels are prepared before streaming and use the

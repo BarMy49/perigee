@@ -30,7 +30,14 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
     {
         auto& overlay = Session::get()->getOverlayManager();
         raiseAllKeys();
-        overlay.setCommandPanelVisible(!overlay.isCommandPanelVisible());
+        const bool visible = !overlay.isCommandPanelVisible();
+        if (visible) {
+            int windowWidth = 0, windowHeight = 0, pixelWidth = 0, pixelHeight = 0;
+            SDL_GetWindowSize(m_Window, &windowWidth, &windowHeight);
+            SDL_GetWindowSizeInPixels(m_Window, &pixelWidth, &pixelHeight);
+            overlay.fitCommandPanel(QSize(pixelWidth, pixelHeight), qreal(pixelWidth) / qMax(1, windowWidth));
+        }
+        overlay.setCommandPanelVisible(visible);
         break;
     }
     case KeyComboQuit:
