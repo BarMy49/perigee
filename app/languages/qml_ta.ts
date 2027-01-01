@@ -1886,18 +1886,6 @@ Optional pairing import shares host-side identity and permissions with Moonlight
         <translation>விசைப்பலகை குறுக்குவழிகள்</translation>
     </message>
     <message>
-        <location filename="../gui/SettingsView.qml" line="1178"/>
-        <source>Ctrl+Alt+Shift + letter. Empty entries go to the host. Changes apply to the next stream.</source>
-        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
-        <translation>Ctrl+Alt+Shift + எழுத்து. வெற்று உள்ளீடுகள் புரவலனுக்கு அனுப்பப்படும். மாற்றங்கள் அடுத்த ஸ்ட்ரீமில் செயல்படும்.</translation>
-    </message>
-    <message>
-        <location filename="../gui/SettingsView.qml" line="1212"/>
-        <source>Use distinct letters a–z. Q, Z, E and O are reserved.</source>
-        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
-        <translation>வெவ்வேறு a–z எழுத்துகளைப் பயன்படுத்தவும். Q, Z, E மற்றும் O ஒதுக்கப்பட்டவை.</translation>
-    </message>
-    <message>
         <location filename="../gui/SettingsView.qml" line="1212"/>
         <source>Unable to save shortcuts</source>
         <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
@@ -2080,6 +2068,171 @@ Optional pairing import shares host-side identity and permissions with Moonlight
         <source>Light</source>
         <translatorcomment>Perigee appearance setting; machine-assisted translation reviewed by the coding assistant.</translatorcomment>
         <translation>ஒளிர்வானது</translation>
+    </message>
+</context>
+<context>
+    <name>ShortcutEditor</name>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Mouse and keyboard</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>சுட்டி மற்றும் விசைப்பலகை</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Display</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>காட்சி</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Clipboard</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>இடைநிலைப்பலகை</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Always available</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>எப்போதும் கிடைக்கும்</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>These can&apos;t be changed, so you always have a way out of a stream.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ஸ்ட்ரீமிலிருந்து நீங்கள் எப்போதும் வெளியேற முடியும் என்பதற்காக இவற்றை மாற்ற முடியாது.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Switch between game and remote desktop mouse control</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>விளையாட்டு மற்றும் ரிமோட் டெஸ்க்டாப் சுட்டிக் கட்டுப்பாட்டுக்கு இடையே மாறு</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Show or hide the local cursor in remote desktop mode</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ரிமோட் டெஸ்க்டாப் பயன்முறையில் உள்ளூர் சுட்டிக்குறியைக் காட்டு அல்லது மறை</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Keep the pointer inside the stream window</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>சுட்டிக்குறியை ஸ்ட்ரீம் சாளரத்திற்குள் வைத்திரு</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Send Alt+Tab and other system shortcuts to the host</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Alt+Tab மற்றும் பிற கணினி குறுக்குவழிகளைப் புரவலனுக்கு அனுப்பு</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Show or hide performance statistics</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>செயல்திறன் புள்ளிவிவரங்களைக் காட்டு அல்லது மறை</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Type the text from your clipboard on the host</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>உங்கள் இடைநிலைப்பலகை உரையைப் புரவலனில் தட்டச்சு செய்</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Copy your clipboard to the host</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>உங்கள் இடைநிலைப்பலகையைப் புரவலனுக்கு நகலெடு</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Copy the host&apos;s clipboard to this PC</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>புரவலனின் இடைநிலைப்பலகையை இந்தக் கணினிக்கு நகலெடு</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Open the control menu during a stream</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ஸ்ட்ரீமின் போது கட்டுப்பாட்டு மெனுவைத் திற</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Free your mouse and keyboard from the stream</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>சுட்டியையும் விசைப்பலகையையும் ஸ்ட்ரீமிலிருந்து விடுவி</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Leave the stream and close Perigee</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ஸ்ட்ரீமிலிருந்து வெளியேறி Perigee-ஐ மூடு</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>%1 is already used for %2.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>%1 ஏற்கனவே “%2” செயலுக்குப் பயன்படுத்தப்படுகிறது.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>%1 is reserved for %2.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>%1 “%2” செயலுக்கு ஒதுக்கப்பட்டுள்ளது.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Only the letters A–Z can be used.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>A–Z எழுத்துகளை மட்டுமே பயன்படுத்த முடியும்.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Select a shortcut, then press the letter you want to use with Ctrl+Alt+Shift. Changes apply to the next stream.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ஒரு குறுக்குவழியைத் தேர்ந்தெடுத்து, Ctrl+Alt+Shift உடன் பயன்படுத்த விரும்பும் எழுத்தை அழுத்தவும். மாற்றங்கள் அடுத்த ஸ்ட்ரீமில் செயல்படும்.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Off</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>முடக்கப்பட்டது</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Press a letter…</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ஓர் எழுத்தை அழுத்தவும்…</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Swap</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>இடமாற்று</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Replace</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>மாற்றியமை</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Reset to %1</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>%1-க்கு மீட்டமை</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Turn off</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>முடக்கு</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Cancel</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>ரத்துசெய்</translation>
     </message>
 </context>
 <context>

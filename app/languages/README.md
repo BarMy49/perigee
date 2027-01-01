@@ -86,3 +86,9 @@ items, setting group titles and AppView actions to sentence case (for example
 "View all apps" and "Basic settings"). Renamed keys keep their existing
 translations; locales whose inherited entry was unfinished received
 machine-assisted translations with a provenance note.
+
+The shortcut editor adds the `ShortcutEditor` context with 27 keys and removes the
+two instructions it replaces. `ShortcutRow.qml` uses the same context. The two
+settings hints that name Ctrl+Alt+Shift+M and Ctrl+Alt+Shift+S keep their upstream
+text. The application swaps in the current letter when it shows them, so every
+translation must keep that key combination unchanged.

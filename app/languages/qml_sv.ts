@@ -1886,18 +1886,6 @@ Valfri parningsimport delar värdsidans identitet och behörigheter med Moonligh
         <translation>Tangentbordsgenvägar</translation>
     </message>
     <message>
-        <location filename="../gui/SettingsView.qml" line="1178"/>
-        <source>Ctrl+Alt+Shift + letter. Empty entries go to the host. Changes apply to the next stream.</source>
-        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
-        <translation>Ctrl+Alt+Shift + bokstav. Tomma poster skickas till värden. Ändringar gäller nästa ström.</translation>
-    </message>
-    <message>
-        <location filename="../gui/SettingsView.qml" line="1212"/>
-        <source>Use distinct letters a–z. Q, Z, E and O are reserved.</source>
-        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
-        <translation>Använd olika bokstäver a–z. Q, Z, E och O är reserverade.</translation>
-    </message>
-    <message>
         <location filename="../gui/SettingsView.qml" line="1212"/>
         <source>Unable to save shortcuts</source>
         <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
@@ -2080,6 +2068,171 @@ Valfri parningsimport delar värdsidans identitet och behörigheter med Moonligh
         <source>Light</source>
         <translatorcomment>Perigee appearance setting; machine-assisted translation reviewed by the coding assistant.</translatorcomment>
         <translation>Ljust</translation>
+    </message>
+</context>
+<context>
+    <name>ShortcutEditor</name>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Mouse and keyboard</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Mus och tangentbord</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Display</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Visning</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Clipboard</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Urklipp</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Always available</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Alltid tillgängliga</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>These can&apos;t be changed, so you always have a way out of a stream.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Dessa kan inte ändras, så att du alltid kan lämna en ström.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Switch between game and remote desktop mouse control</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Växla mellan musstyrning för spel och för fjärrskrivbord</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Show or hide the local cursor in remote desktop mode</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Visa eller dölj den lokala markören i fjärrskrivbordsläge</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Keep the pointer inside the stream window</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Håll pekaren inom strömmens fönster</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Send Alt+Tab and other system shortcuts to the host</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Skicka Alt+Tab och andra systemkortkommandon till värden</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Show or hide performance statistics</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Visa eller dölj prestandastatistik</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Type the text from your clipboard on the host</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Skriv in texten från ditt urklipp på värden</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Copy your clipboard to the host</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Kopiera ditt urklipp till värden</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Copy the host&apos;s clipboard to this PC</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Kopiera värdens urklipp till den här datorn</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Open the control menu during a stream</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Öppna kontrollmenyn under en ström</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Free your mouse and keyboard from the stream</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Frigör mus och tangentbord från strömmen</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Leave the stream and close Perigee</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Lämna strömmen och stäng Perigee</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>%1 is already used for %2.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>%1 används redan för ”%2”.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>%1 is reserved for %2.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>%1 är reserverad för ”%2”.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Only the letters A–Z can be used.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Endast bokstäverna A–Z kan användas.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutEditor.qml"/>
+        <source>Select a shortcut, then press the letter you want to use with Ctrl+Alt+Shift. Changes apply to the next stream.</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Välj ett kortkommando och tryck sedan på bokstaven du vill använda med Ctrl+Alt+Shift. Ändringar gäller nästa ström.</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Off</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Av</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Press a letter…</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Tryck på en bokstav…</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Swap</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Byt plats</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Replace</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Ersätt</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Reset to %1</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Återställ till %1</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Turn off</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Stäng av</translation>
+    </message>
+    <message>
+        <location filename="../gui/ShortcutRow.qml"/>
+        <source>Cancel</source>
+        <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        <translation>Avbryt</translation>
     </message>
 </context>
 <context>

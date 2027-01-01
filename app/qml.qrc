@@ -22,6 +22,10 @@
         <file>gui/CliPair.qml</file>
         <file>gui/AdwaitaPalette.qml</file>
         <file>gui/PreferencesGroup.qml</file>
+        <file>gui/DescribedCheckBox.qml</file>
+        <file>gui/KeyCap.qml</file>
+        <file>gui/ShortcutEditor.qml</file>
+        <file>gui/ShortcutRow.qml</file>
         <file>gui/SessionProfileButton.qml</file>
     </qresource>
 </RCC>

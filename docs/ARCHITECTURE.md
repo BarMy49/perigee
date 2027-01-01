@@ -253,8 +253,12 @@ letter or disabled state; Q/Z/E/O recovery/panel keys and the modifier chord are
 Conflicting or invalid sets fall back as a unit. The original default K overlap
 retains clipboard-receive priority; configuration can assign a distinct keyboard
 grab key. No settings or allocation is added to per-event matching. The graphical
-editor validates the entire draft before saving, can restore defaults and applies
-changes only to subsequent sessions; [the advanced interface](../tests/shortcut-modifiers/README.md)
+editor records one letter at a time, alone or with the chord, and saves each change
+immediately through the same whole-set validation. A taken letter is offered as a
+swap, or as a replacement that turns the other action off when a swap would leave
+a duplicate. Non-Latin layouts use the physical letter position, matching the
+session's scancode fallback on Linux and Windows. Changes and restored defaults
+apply only to subsequent sessions; [the advanced interface](../tests/shortcut-modifiers/README.md)
 documents settings and limits.
 
 The implemented in-stream controls use a persistent keyboard-only panel in the

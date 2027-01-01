@@ -34,8 +34,10 @@ acceptance. There is no automatic system-theme mode in this increment.
 
 ## Shortcut editor and synthetic stream controls
 
-The same application-linked target now checks Settings → Keyboard shortcuts,
-remapping, reserved fields, conflict feedback, restore defaults and save/reload.
+The same application-linked target now checks Settings → Keyboard shortcuts with
+real key events: recording a letter alone and with the chord, reserved and invalid
+keys, swapping and replacing a taken letter, turning an action off, cancelling,
+focus loss, a Cyrillic key mapped by position, restore defaults and save/reload.
 It verifies a 720-pixel window and keyboard focus after the responsive reflow.
 The SDL dispatch cases use a hidden synthetic window and inactive Common C;
 no stream is initialized and no clipboard is read. They cover English plus all
@@ -56,7 +58,7 @@ QT_QPA_PLATFORM=wayland SDL_VIDEODRIVER=wayland QT_SCALE_FACTOR=2 \
   shortcutEditor streamControlDispatch:english applicationThemeAndPopup
 ```
 
-Previews also include `shortcuts.png` and `stream-controls.png`. The fixture keeps
+Previews also include `shortcuts.png`, `shortcut-conflict.png` and `stream-controls.png`. The fixture keeps
 one QML engine alive and disables its gamepad navigator before constructing SDL
 input, matching the normal UI-to-stream handoff. Repeater fields are found through
 the visual item tree. Do not run it against a production profile.

@@ -1723,16 +1723,6 @@
             <translation>کورتەکلیلەکان</translation>
         </message>
         <message>
-            <source>Ctrl+Alt+Shift + letter. Empty entries go to the host. Changes apply to the next stream.</source>
-            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
-            <translation>Ctrl+Alt+Shift + پیت. خانە بەتاڵەکان بۆ میواندار دەنێردرێن. گۆڕانکارییەکان بۆ ستریمی داهاتوون.</translation>
-        </message>
-        <message>
-            <source>Use distinct letters a–z. Q, Z, E and O are reserved.</source>
-            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
-            <translation>پیتە جیاوازەکانی a–z بەکاربهێنە. Q، Z، E و O تەرخانکراون.</translation>
-        </message>
-        <message>
             <source>Save</source>
             <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
             <translation>پاشەکەوتکردن</translation>
@@ -1791,6 +1781,171 @@
             <source>Height</source>
             <translation>بەرزی</translation>
             <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+        </message>
+    </context>
+    <context>
+        <name>ShortcutEditor</name>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Mouse and keyboard</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>ماوس و تەختەکلیل</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Display</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>پیشاندان</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Clipboard</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>کلیپبۆرد</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Always available</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>هەمیشە بەردەستن</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>These can&apos;t be changed, so you always have a way out of a stream.</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>ئەمانە ناگۆڕدرێن، بۆ ئەوەی هەمیشە بتوانیت لە ستریم بچیتە دەرەوە.</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Switch between game and remote desktop mouse control</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>گۆڕین لەنێوان کۆنترۆڵی ماوس بۆ یاری و بۆ دێسکتۆپی دوور</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Show or hide the local cursor in remote desktop mode</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>پیشاندان یان شاردنەوەی نیشاندەری ناوخۆیی لە دۆخی دێسکتۆپی دوور</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Keep the pointer inside the stream window</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>هێشتنەوەی نیشاندەر لەناو پەنجەرەی ستریم</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Send Alt+Tab and other system shortcuts to the host</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>ناردنی Alt+Tab و کورتەڕێگاکانی تری سیستەم بۆ میواندار</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Show or hide performance statistics</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>پیشاندان یان شاردنەوەی ئاماری کارایی</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Type the text from your clipboard on the host</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>نووسینی دەقی کلیپبۆردەکەت لەسەر میواندار</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Copy your clipboard to the host</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>لەبەرگرتنەوەی کلیپبۆردەکەت بۆ میواندار</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Copy the host&apos;s clipboard to this PC</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>لەبەرگرتنەوەی کلیپبۆردی میواندار بۆ ئەم کۆمپیوتەرە</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Open the control menu during a stream</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>کردنەوەی پێڕستی کۆنترۆڵ لە کاتی ستریمدا</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Free your mouse and keyboard from the stream</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>ئازادکردنی ماوس و تەختەکلیل لە ستریم</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Leave the stream and close Perigee</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>بەجێهێشتنی ستریم و داخستنی Perigee</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>%1 is already used for %2.</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>%1 پێشتر بۆ «%2» بەکارهاتووە.</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>%1 is reserved for %2.</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>%1 بۆ «%2» تەرخانکراوە.</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Only the letters A–Z can be used.</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>تەنها پیتەکانی A–Z بەکاردێن.</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutEditor.qml"/>
+            <source>Select a shortcut, then press the letter you want to use with Ctrl+Alt+Shift. Changes apply to the next stream.</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>کورتەڕێگایەک هەڵبژێرە، پاشان ئەو پیتە دابگرە کە دەتەوێت لەگەڵ Ctrl+Alt+Shift بەکاریبهێنیت. گۆڕانکارییەکان بۆ ستریمی داهاتوون.</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutRow.qml"/>
+            <source>Off</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>ناچالاک</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutRow.qml"/>
+            <source>Press a letter…</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>پیتێک دابگرە…</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutRow.qml"/>
+            <source>Swap</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>ئاڵوگۆڕکردن</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutRow.qml"/>
+            <source>Replace</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>جێگرتنەوە</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutRow.qml"/>
+            <source>Reset to %1</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>گەڕاندنەوە بۆ %1</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutRow.qml"/>
+            <source>Turn off</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>ناچالاککردن</translation>
+        </message>
+        <message>
+            <location filename="../gui/ShortcutRow.qml"/>
+            <source>Cancel</source>
+            <translatorcomment>Perigee: machine-assisted translation; native-speaker review welcome.</translatorcomment>
+            <translation>هەڵوەشاندنەوە</translation>
         </message>
     </context>
     <context>

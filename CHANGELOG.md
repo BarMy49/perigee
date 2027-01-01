@@ -4,6 +4,16 @@ Notable changes in each Perigee release. Full notes and downloads are on the
 [releases page](https://github.com/BarMy49/perigee/releases), and the release
 text lives in [packaging/release-notes](packaging/release-notes).
 
+## Unreleased
+
+- **Settings → Keyboard shortcuts** is easier to read and change. Shortcuts are
+  grouped, explained and shown as full key combinations. Select one and press a
+  letter to change it. Changes save right away, and a letter that is already
+  taken can be swapped.
+- Mouse, keyboard, touchscreen and gamepad settings show their explanations
+  under each option instead of in tooltips, next to the keyboard shortcuts.
+- Shortcut hints in Settings follow your own letters instead of the defaults.
+
 ## 7.0.2 (2026-11-28)
 
 Catches up with upstream [Moonlight Qt](https://github.com/moonlight-stream/moonlight-qt)
