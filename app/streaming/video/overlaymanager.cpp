@@ -55,8 +55,6 @@ OverlayManager::OverlayManager() :
     m_Renderer(nullptr),
     m_FontData(Path::readDataFile("ModeSeven.ttf"))
 {
-    memset(m_Overlays, 0, sizeof(m_Overlays));
-
     m_Overlays[OverlayType::OverlayDebug].color = {0xD0, 0xD0, 0x00, 0xFF};
     m_Overlays[OverlayType::OverlayDebug].fontSize = 20;
 
@@ -100,33 +98,49 @@ OverlayManager::~OverlayManager()
 
 bool OverlayManager::isOverlayEnabled(OverlayType type)
 {
-    return m_Overlays[type].enabled || (type == OverlayStatusUpdate && (m_NotificationActive.load() || m_CommandPanelActive.load()));
+    return m_Overlays[type].enabled.load(std::memory_order_acquire) ||
+            (type == OverlayStatusUpdate && (m_NotificationActive.load() || m_CommandPanelActive.load()));
 }
 
-char* OverlayManager::getOverlayText(OverlayType type)
+// Returns whether a notification or the command panel is shown in place of the overlay's own text.
+// m_OverlayLock must be held.
+bool OverlayManager::isNoticeShownLocked(OverlayType type) const
 {
-    std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
-    if (type == OverlayStatusUpdate && !m_Overlays[type].enabled && m_CommandPanelActive.load()) return m_CommandPanelText;
-    if (type == OverlayStatusUpdate && !m_Overlays[type].enabled && m_NotificationActive.load()) return m_NotificationText;
+    return type == OverlayStatusUpdate && !m_Overlays[type].enabled.load(std::memory_order_relaxed) &&
+            (m_NotificationActive.load() || m_CommandPanelActive.load());
+}
+
+// m_OverlayLock must be held
+const char* OverlayManager::getOverlayTextLocked(OverlayType type) const
+{
+    if (isNoticeShownLocked(type)) {
+        return m_CommandPanelActive.load() ? m_CommandPanelText : m_NotificationText;
+    }
     return m_Overlays[type].text;
+}
+
+std::string OverlayManager::getOverlayText(OverlayType type)
+{
+    QMutexLocker lock(&m_OverlayLock);
+    return getOverlayTextLocked(type);
 }
 
 void OverlayManager::updateOverlayText(OverlayType type, const char* text)
 {
+    QMutexLocker lock(&m_OverlayLock);
     SDL_utf8strlcpy(m_Overlays[type].text, text, sizeof(m_Overlays[0].text));
-    setOverlayTextUpdated(type);
-}
 
-int OverlayManager::getOverlayMaxTextLength()
-{
-    return sizeof(m_Overlays[0].text);
+    // Only update the overlay state if it's enabled. If it's not enabled,
+    // the renderer has already been notified by setOverlayState().
+    if (m_Overlays[type].enabled.load(std::memory_order_relaxed)) {
+        notifyOverlayUpdatedLocked(type);
+    }
 }
 
 int OverlayManager::getOverlayFontSize(OverlayType type)
 {
-    std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
-    if (type == OverlayStatusUpdate && !m_Overlays[type].enabled && (m_NotificationActive.load() || m_CommandPanelActive.load())) return 24;
-    return m_Overlays[type].fontSize;
+    QMutexLocker lock(&m_OverlayLock);
+    return isNoticeShownLocked(type) ? 24 : m_Overlays[type].fontSize;
 }
 
 SDL_Surface* OverlayManager::getUpdatedOverlaySurface(OverlayType type)
@@ -136,55 +150,50 @@ SDL_Surface* OverlayManager::getUpdatedOverlaySurface(OverlayType type)
     return (SDL_Surface*)SDL_AtomicSetPtr((void**)&m_Overlays[type].surface, nullptr);
 }
 
-void OverlayManager::setOverlayTextUpdated(OverlayType type)
-{
-    // Only update the overlay state if it's enabled. If it's not enabled,
-    // the renderer has already been notified by setOverlayState().
-    if (m_Overlays[type].enabled) {
-        notifyOverlayUpdated(type);
-    }
-}
-
 void OverlayManager::setOverlayState(OverlayType type, bool enabled)
 {
-    bool stateChanged;
-    {
-        std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
-        if (type == OverlayStatusUpdate && enabled) m_CommandPanelActive.store(false);
-        stateChanged = m_Overlays[type].enabled != enabled;
+    QMutexLocker lock(&m_OverlayLock);
+    if (type == OverlayStatusUpdate && enabled) m_CommandPanelActive.store(false);
+    bool stateChanged = m_Overlays[type].enabled.load(std::memory_order_relaxed) != enabled;
 
-        m_Overlays[type].enabled = enabled;
+    m_Overlays[type].enabled.store(enabled, std::memory_order_release);
 
-        if (stateChanged && !enabled) {
+    if (stateChanged) {
+        if (!enabled) {
             // Set the text to empty string on disable
             m_Overlays[type].text[0] = 0;
         }
-    }
 
-    // notifyOverlayUpdated() takes m_OverlayRendererLock and then m_NotificationMutex,
-    // so it must not be called with m_NotificationMutex held or the two locks can be
-    // taken in opposite orders and deadlock against a waiting setOverlayRenderer().
-    if (stateChanged) {
-        notifyOverlayUpdated(type);
+        notifyOverlayUpdatedLocked(type);
     }
 }
 
 SDL_Color OverlayManager::getOverlayColor(OverlayType type)
 {
-    std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
-    if (type == OverlayStatusUpdate && !m_Overlays[type].enabled && (m_NotificationActive.load() || m_CommandPanelActive.load())) return {0xEE, 0xEE, 0xEE, 0xFF};
+    QMutexLocker lock(&m_OverlayLock);
+    if (isNoticeShownLocked(type)) return {0xEE, 0xEE, 0xEE, 0xFF};
     return m_Overlays[type].color;
 }
 
 void OverlayManager::setOverlayRenderer(IOverlayRenderer* renderer)
 {
-    QWriteLocker lock(&m_OverlayRendererLock);
+    QMutexLocker lock(&m_OverlayLock);
     m_Renderer = renderer;
+
+    if (m_Renderer != nullptr) {
+        // Notify the new renderer of any overlays that are already enabled,
+        // including a notification or the command panel
+        for (int i = 0; i < OverlayType::OverlayMax; i++) {
+            if (isOverlayEnabled((OverlayType)i) && getOverlayTextLocked((OverlayType)i)[0] != '\0') {
+                notifyOverlayUpdatedLocked((OverlayType)i);
+            }
+        }
+    }
 }
 
 void OverlayManager::prepareCommandPanel(const CommandPanel& panel)
 {
-    std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
+    QMutexLocker lock(&m_OverlayLock);
     SDL_FreeSurface(m_CommandPanelSurface);
     m_CommandPanelSurface = nullptr;
     const auto utf8 = panel.toText().toUtf8();
@@ -202,7 +211,7 @@ void OverlayManager::fitCommandPanel(const QSize& outputSize, qreal pixelRatio)
     if (qFuzzyCompare(scale, m_CommandPanelScale)) return;
     SDL_Surface* surface = renderCommandPanel(m_CommandPanel, scale);
     if (!surface) return;
-    std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
+    QMutexLocker lock(&m_OverlayLock);
     SDL_FreeSurface(m_CommandPanelSurface);
     m_CommandPanelSurface = surface;
     m_CommandPanelScale = scale;
@@ -215,21 +224,18 @@ bool OverlayManager::isCommandPanelVisible() const
 
 bool OverlayManager::setCommandPanelVisible(bool visible)
 {
-    bool changed;
-    {
-        // Same lock order as notifyOverlayUpdated(): renderer lock first, then the notification mutex
-        QReadLocker rendererLock(&m_OverlayRendererLock);
-        std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
-        visible = visible && m_Renderer && m_CommandPanelSurface && !m_Overlays[OverlayStatusUpdate].enabled;
-        changed = visible != m_CommandPanelActive.exchange(visible);
+    QMutexLocker lock(&m_OverlayLock);
+    visible = visible && m_Renderer && m_CommandPanelSurface &&
+            !m_Overlays[OverlayStatusUpdate].enabled.load(std::memory_order_relaxed);
+    if (visible != m_CommandPanelActive.exchange(visible)) {
+        notifyOverlayUpdatedLocked(OverlayStatusUpdate);
     }
-    if (changed) notifyOverlayUpdated(OverlayStatusUpdate);
     return visible;
 }
 
 void OverlayManager::prepareNotifications(const QStringList& texts)
 {
-    std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
+    QMutexLocker lock(&m_OverlayLock);
     for (SDL_Surface* surface : std::as_const(m_NotificationSurfaces)) SDL_FreeSurface(surface);
     m_NotificationSurfaces.clear();
     for (const auto& text : texts.mid(0, 16)) {
@@ -239,82 +245,92 @@ void OverlayManager::prepareNotifications(const QStringList& texts)
     }
 }
 
-void OverlayManager::notifyOverlayUpdated(OverlayType type)
+// m_OverlayLock must be held
+void OverlayManager::notifyOverlayUpdatedLocked(OverlayType type)
 {
-    QReadLocker lock(&m_OverlayRendererLock);
-
     if (m_Renderer == nullptr) {
         return;
     }
 
-    SDL_Surface* oldSurface;
-    {
-        std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
-        SDL_Surface* surface = nullptr;
-        if (isOverlayEnabled(type)) {
-            const bool notification = type == OverlayStatusUpdate && !m_Overlays[type].enabled;
-            if (notification) {
-                const QString text = QString::fromUtf8(getOverlayText(type));
-                SDL_Surface* cached = m_CommandPanelActive.load() ? m_CommandPanelSurface : m_NotificationSurfaces.value(text, nullptr);
-                surface = cached ? SDL_DuplicateSurface(cached) : renderNotification(getOverlayText(type));
+    SDL_Surface* surface = nullptr;
+    if (isNoticeShownLocked(type)) {
+        const char* text = getOverlayTextLocked(type);
+        SDL_Surface* cached = m_CommandPanelActive.load() ?
+                    m_CommandPanelSurface : m_NotificationSurfaces.value(QString::fromUtf8(text), nullptr);
+        surface = cached ? SDL_DuplicateSurface(cached) : renderNotification(text);
+    }
+    else if (m_Overlays[type].enabled.load(std::memory_order_relaxed)) {
+        // Construct the required font to render the overlay
+        if (m_Overlays[type].font == nullptr) {
+            if (m_FontData.isEmpty()) {
+                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                             "SDL overlay font failed to load");
+                return;
             }
-            else {
-                TTF_Font*& font = m_Overlays[type].font;
-                if (font == nullptr) {
-                    if (m_FontData.isEmpty()) {
-                        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL overlay font failed to load");
-                        return;
-                    }
-                    font = TTF_OpenFontRW(SDL_RWFromConstMem(m_FontData.constData(), m_FontData.size()),
-                                          1, getOverlayFontSize(type));
-                    if (font == nullptr) {
-                        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Unable to load overlay font");
-                        return;
-                    }
-                }
-                surface = RenderTextOutlinedWrapped(font, getOverlayText(type), getOverlayColor(type), {0, 0, 0, 255}, 4, 1024);
+
+            // m_FontData must stay around until the font is closed
+            m_Overlays[type].font = TTF_OpenFontRW(SDL_RWFromConstMem(m_FontData.constData(), m_FontData.size()),
+                                                   1,
+                                                   m_Overlays[type].fontSize);
+            if (m_Overlays[type].font == nullptr) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                            "TTF_OpenFont() failed: %s",
+                            TTF_GetError());
+
+                // Can't proceed without a font
+                return;
             }
         }
-        oldSurface = (SDL_Surface*)SDL_AtomicSetPtr((void**)&m_Overlays[type].surface, surface);
+
+        // The _Wrapped variant is required for line breaks to work
+        surface = RenderTextOutlinedWrapped(m_Overlays[type].font,
+                                            m_Overlays[type].text,
+                                            m_Overlays[type].color,
+                                            {0, 0, 0, 255},
+                                            4,
+                                            1024);
     }
+
+    // Exchange the old surface with the new one
+    SDL_Surface* oldSurface = (SDL_Surface*)SDL_AtomicSetPtr((void**)&m_Overlays[type].surface, surface);
+
+    // Notify the renderer
     m_Renderer->notifyOverlayUpdated(type);
+
+    // Free the old surface
     SDL_FreeSurface(oldSurface);
 }
 
 void OverlayManager::showNotification(const QString& text, Uint32 now)
 {
-    bool changed;
-    {
-        std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
-        const auto utf8 = text.toUtf8();
-        char nextText[sizeof(m_NotificationText)];
-        SDL_utf8strlcpy(nextText, utf8.constData(), sizeof(nextText));
-        changed = !m_NotificationActive.load() || SDL_strcmp(m_NotificationText, nextText) != 0;
-        SDL_utf8strlcpy(m_NotificationText, nextText, sizeof(m_NotificationText));
-        m_NotificationDeadline = now + 5000;
-        m_NotificationActive.store(true);
+    QMutexLocker lock(&m_OverlayLock);
+    const auto utf8 = text.toUtf8();
+    char nextText[sizeof(m_NotificationText)];
+    SDL_utf8strlcpy(nextText, utf8.constData(), sizeof(nextText));
+    const bool changed = !m_NotificationActive.load() || SDL_strcmp(m_NotificationText, nextText) != 0;
+    SDL_utf8strlcpy(m_NotificationText, nextText, sizeof(m_NotificationText));
+    m_NotificationDeadline = now + 5000;
+    m_NotificationActive.store(true);
+    if (changed && !m_Overlays[OverlayStatusUpdate].enabled.load(std::memory_order_relaxed)) {
+        notifyOverlayUpdatedLocked(OverlayStatusUpdate);
     }
-    if (changed && !m_Overlays[OverlayStatusUpdate].enabled) notifyOverlayUpdated(OverlayStatusUpdate);
 }
 
 void OverlayManager::expireNotification(Uint32 now)
 {
     if (!m_NotificationActive.load()) return;
-    bool expired = false;
-    {
-        std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
-        if (m_NotificationActive.load() && SDL_TICKS_PASSED(now, m_NotificationDeadline)) {
-            m_NotificationActive.store(false);
-            expired = true;
-        }
+    QMutexLocker lock(&m_OverlayLock);
+    if (!m_NotificationActive.load() || !SDL_TICKS_PASSED(now, m_NotificationDeadline)) return;
+    m_NotificationActive.store(false);
+    if (!m_Overlays[OverlayStatusUpdate].enabled.load(std::memory_order_relaxed)) {
+        notifyOverlayUpdatedLocked(OverlayStatusUpdate);
     }
-    if (expired && !m_Overlays[OverlayStatusUpdate].enabled) notifyOverlayUpdated(OverlayStatusUpdate);
 }
 
 int OverlayManager::notificationTimeout(int maximum, Uint32 now)
 {
     if (!m_NotificationActive.load()) return maximum;
-    std::lock_guard<std::recursive_mutex> lock(m_NotificationMutex);
+    QMutexLocker lock(&m_OverlayLock);
     if (SDL_TICKS_PASSED(now, m_NotificationDeadline)) return 0;
     return qMin(maximum, int(m_NotificationDeadline - now));
 }

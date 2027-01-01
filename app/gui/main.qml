@@ -99,6 +99,10 @@ ApplicationWindow {
     ToolTip.toolTip.contentWidth: Math.min(tooltipTextLayoutHelper.width, 400)
 
     function goBack() {
+        if (stackView.busy) {
+            return
+        }
+
         if (clearOnBack) {
             // Pop all items except the first one
             stackView.pop(null)
@@ -129,6 +133,10 @@ ApplicationWindow {
         }
 
         Keys.onEscapePressed: {
+            if (!toolBar.visible || stackView.busy) {
+                return
+            }
+
             if (depth > 1) {
                 goBack()
             }
@@ -138,6 +146,10 @@ ApplicationWindow {
         }
 
         Keys.onBackPressed: {
+            if (!toolBar.visible || stackView.busy) {
+                return
+            }
+
             if (depth > 1) {
                 goBack()
             }
@@ -147,14 +159,14 @@ ApplicationWindow {
         }
 
         Keys.onMenuPressed: {
-            settingsButton.clicked()
+            settingsButton.activate()
         }
 
         // This is a keypress we've reserved for letting the
         // SdlGamepadKeyNavigation object tell us to show settings
         // when Menu is consumed by a focused control.
         Keys.onHangupPressed: {
-            settingsButton.clicked()
+            settingsButton.activate()
         }
     }
 
@@ -230,6 +242,10 @@ ApplicationWindow {
 
     function navigateTo(url, objectType, properties)
     {
+        if (stackView.busy) {
+            return
+        }
+
         var existingItem = stackView.find(function(item, index) {
             return item instanceof objectType
         })
@@ -277,6 +293,7 @@ ApplicationWindow {
             visible: toolBar.width > 700
             anchors.fill: parent
             text: stackView.currentItem.objectName
+            textFormat: Text.PlainText
             font.pointSize: 12
             font.bold: true
             elide: Label.ElideRight
@@ -313,6 +330,7 @@ ApplicationWindow {
                 horizontalAlignment: Qt.AlignHCenter
                 verticalAlignment: Qt.AlignVCenter
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
 
                 // We need this label to always be visible so it can occupy
                 // the remaining space in the RowLayout. To "hide" it, we
@@ -365,8 +383,9 @@ ApplicationWindow {
 
                 Shortcut {
                     id: newPcShortcut
+                    enabled: addPcButton.visible && addPcButton.enabled
                     sequence: StandardKey.New
-                    onActivated: addPcButton.clicked()
+                    onActivated: addPcButton.activate()
                 }
 
                 onClicked: {
@@ -429,8 +448,9 @@ ApplicationWindow {
 
                 Shortcut {
                     id: helpShortcut
+                    enabled: helpButton.visible && helpButton.enabled
                     sequence: StandardKey.HelpContents
-                    onActivated: helpButton.clicked()
+                    onActivated: helpButton.activate()
                 }
 
                 // TODO need to make sure browser is brought to foreground.
@@ -472,8 +492,9 @@ ApplicationWindow {
 
                 Shortcut {
                     id: settingsShortcut
+                    enabled: settingsButton.visible && settingsButton.enabled
                     sequence: StandardKey.Preferences
-                    onActivated: settingsButton.clicked()
+                    onActivated: settingsButton.activate()
                 }
 
                 ToolTip.delay: 1000

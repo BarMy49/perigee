@@ -230,13 +230,13 @@ private slots:
         SDL_Window* window = SDL_CreateWindow("Synthetic controls", 0, 0, 960, 540, SDL_WINDOW_HIDDEN);
         QVERIFY(window);
         auto windowCleanup = qScopeGuard([&] { SDL_DestroyWindow(window); });
-        NvComputer computer{};
+        const auto computer = QSharedPointer<NvComputer>::create();
         NvApp app{};
         auto prefs = StreamingPreferences::get();
         QSettings().setValue("localshortcuts/stats", "t");
         QSettings().setValue("localshortcuts/mouse", "");
         prefs->reload();
-        Session session(&computer, app, prefs);
+        Session session(computer, app, prefs);
         Session::s_ActiveSession = &session;
         auto sessionCleanup = qScopeGuard([] { Session::s_ActiveSession = nullptr; });
         SdlInputHandler input(*prefs, 1920, 1080);
@@ -377,19 +377,19 @@ private slots:
         QTRY_VERIFY(!selector);
         QCOMPARE(prefs->sessionProfileValues("programming").value("width").toInt(), 2560);
         QCOMPARE(prefs->width, 2560);
-        NvComputer computer{};
+        const auto computer = QSharedPointer<NvComputer>::create();
         NvApp app{};
-        Session first(&computer, app);
+        Session first(computer, app);
         QCOMPARE(first.m_Preferences->width, 2560);
         QVERIFY(first.m_Preferences != prefs);
         auto updated = prefs->sessionProfileValues("programming");
         updated["width"] = 3840;
         QVERIFY(prefs->saveSessionProfile("programming", updated));
         QCOMPARE(prefs->width, 3840);
-        Session second(&computer, app);
+        Session second(computer, app);
         QCOMPARE(second.m_Preferences->width, 3840);
         QCOMPARE(first.m_Preferences->width, 2560);
-        Session cli(&computer, app, prefs);
+        Session cli(computer, app, prefs);
         QCOMPARE(cli.m_Preferences->sessionPreferencesSnapshot(), prefs->sessionPreferencesSnapshot());
         QVERIFY(prefs->selectSessionProfile(""));
         QCOMPARE(prefs->width, 3840);
@@ -615,7 +615,7 @@ private slots:
         QVERIFY(standard[0].uuid.isEmpty());
         const auto extended = NvHTTP::parseAppList(prefix + "<UUID>" + uuid + "</UUID>" + suffix);
         QCOMPARE(extended[0].uuid, uuid);
-        QVERIFY(NvHTTP::parseAppList(prefix + "<UUID>" + uuid + "</UUID>")[0].uuid.isEmpty());
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, NvHTTP::parseAppList(prefix + "<UUID>" + uuid + "</UUID>"));
         QVERIFY(NvHTTP::parseAppList(prefix + "<UUID>" + uuid + "</UUID>" + suffix + "<extra/>")[0].uuid.isEmpty());
         for (const auto& field : {"<UUID>invalid</UUID>", "<UUID>00000000-0000-0000-0000-000000000000</UUID>"})
             QVERIFY(NvHTTP::parseAppList(prefix + field + suffix)[0].uuid.isEmpty());

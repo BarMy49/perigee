@@ -13,6 +13,22 @@ text lives in [packaging/release-notes](packaging/release-notes).
 - Mouse, keyboard, touchscreen and gamepad settings show their explanations
   under each option instead of in tooltips, next to the keyboard shortcuts.
 - Shortcut hints in Settings follow your own letters instead of the defaults.
+- Catches up with upstream Moonlight Qt master up to `f84445e5`, about 250
+  changes made since 7.0.2:
+  - PCs are now recognized by their certificate, so the same PC is found again
+    more reliably. Saved PCs keep their pairing and Perigee options. PCs added
+    from now on show as offline if you go back to 7.0.2 or older.
+  - New installs create stronger RSA-4096 pairing keys, which GeForce Experience
+    can't pair with. Existing keys are kept, and so is pairing with them. For a
+    new GeForce Experience pairing, start Perigee with
+    `CLIENT_KEY_ALGORITHM=RSA CLIENT_KEY_PARAMETER=2048` before the first run.
+  - Discord Rich Presence now also works on Linux. It can be turned off in
+    Settings.
+  - Many fixes for the Vulkan, VAAPI, VDPAU, DRM, CUDA and D3D11 renderers, 10-bit
+    and HDR colors, gamepads, touch, pairing, box art and ending a stream.
+  - Safer handling of data sent by the host, and no more redirects or cookies.
+  - Streaming library (moonlight-common-c) and gamepad database updated.
+- Importing settings from the latest Moonlight works with its new PC identities.
 
 ## 7.0.2 (2026-11-28)
 

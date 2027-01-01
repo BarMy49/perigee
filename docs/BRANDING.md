@@ -105,8 +105,8 @@ verify their actual outputs after metadata initialization rather than hardcoding
 Qt's platform-specific path algorithm.
 
 Implemented Linux portable identity: use `perigee-portable.dat` and a dedicated `perigee-data/` tree in
-the selected portable working directory, including `config/`, `cache/`, `boxart/`,
-`qmlcache/` and `logs/`. With the approved organization/application names the INI
+the selected portable working directory, including `config/`, `cache/`, `boxart/`
+and `logs/`. With the approved organization/application names the INI
 file is under `perigee-data/config/io.github.BarMy49/Perigee.ini`. Do not honor a
 Moonlight `portable.dat` automatically or reuse its generic cache/log folders.
 Keep this separate from normal native configuration; add native/portable coexistence

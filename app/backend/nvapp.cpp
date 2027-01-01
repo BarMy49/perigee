@@ -15,7 +15,7 @@ NvApp::NvApp(QSettings& settings)
     id = settings.value(SER_APPID).toInt();
     uuid = AppUuidLaunch::normalized(settings.value("uuid").toString());
     hdrSupported = settings.value(SER_APPHDR).toBool();
-    isAppCollectorGame = settings.value(SER_APPCOLLECTOR).toBool();
+    isAppCollectorGame = settings.value(SER_APPCOLLECTOR, true).toBool();
     hidden = settings.value(SER_HIDDEN).toBool();
     directLaunch = settings.value(SER_DIRECTLAUNCH).toBool();
     favorite = settings.value(SER_FAVORITE, false).toBool();

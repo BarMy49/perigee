@@ -1,4 +1,4 @@
-<Project Sdk="WixToolset.Sdk/7.0.0" ToolsVersion="5.0">
+<Project Sdk="WixToolset.Sdk/7.0.1" ToolsVersion="5.0">
   <PropertyGroup>
     <OutputName>Perigee</OutputName>
   </PropertyGroup>
@@ -22,7 +22,7 @@
     <Exec Command='signtool.exe sign $(SIGNTOOL_PARAMS) %(SignMsi.FullPath)' />
   </Target>
   <ItemGroup>
-    <PackageReference Include="WixToolset.Firewall.wixext" Version="7.0.0" />
-    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.0" />
+    <PackageReference Include="WixToolset.Firewall.wixext" Version="7.0.1" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.1" />
   </ItemGroup>
 </Project>

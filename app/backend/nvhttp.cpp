@@ -1,19 +1,25 @@
+#include "nvhttp.h"
 #include "nvcomputer.h"
 #include "displaylaunchoptions.h"
 #include "appuuidlaunch.h"
 #include <QCoreApplication>
 #include <Limelight.h>
 
+#include <QCoreApplication>
 #include <QDebug>
+#include <QScopedPointer>
 #include <QUuid>
 #include <QtNetwork/QNetworkReply>
 #include <QEventLoop>
 #include <QTimer>
 #include <QXmlStreamReader>
-#include <QSslKey>
 #include <QImageReader>
 #include <QtEndian>
 #include <QNetworkProxy>
+#include <QTextStream>
+
+#include <stdexcept>
+#include <string.h>
 
 #define FAST_FAIL_TIMEOUT_MS 2000
 #define REQUEST_TIMEOUT_MS 5000
@@ -27,9 +33,56 @@
 #define XML_NAME_EQUALS(x, y) ((x) == (u##y))
 #endif
 
-NvHTTP::NvHTTP(NvAddress address, uint16_t httpsPort, QSslCertificate serverCert, bool useTrueUid, QNetworkAccessManager* nam) :
+static void configureXmlReader(QXmlStreamReader& xmlReader)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+    // Prevent DTD entity expansion bombs while preserving built-in XML entities
+    xmlReader.setEntityExpansionLimit(1);
+#else
+    Q_UNUSED(xmlReader);
+#endif
+}
+
+static QString computeSelfSignedSpkiId(const QSslCertificate& cert)
+{
+    struct ServerIdentityDeleter
+    {
+        static inline void cleanup(PSERVER_IDENTITY id)
+        {
+            LiFreeServerIdentity(id);
+        }
+    };
+
+    if (cert.isNull()) {
+        return QString();
+    }
+
+    QByteArray certPem = cert.toPem();
+    PSERVER_IDENTITY rawId = nullptr;
+    int status = LiComputeServerIdentityFromCert(certPem.constData(), nullptr, 0, &rawId);
+    QScopedPointer<SERVER_IDENTITY, ServerIdentityDeleter> id(rawId);
+
+    if (status == LI_SID_OK && id && id->serverId != nullptr) {
+        return QString::fromUtf8(id->serverId);
+    }
+
+    return QString();
+}
+
+static bool isSameSelfSignedSpki(const QSslCertificate& expectedCert, const QSslCertificate& peerCert)
+{
+    QString expectedSpkiId = computeSelfSignedSpkiId(expectedCert);
+    if (expectedSpkiId.isEmpty()) {
+        return false;
+    }
+
+    return computeSelfSignedSpkiId(peerCert) == expectedSpkiId;
+}
+
+NvHTTP::NvHTTP(NvAddress address, uint16_t httpsPort, QSslCertificate serverCert, bool useTrueUid, QNetworkAccessManager* nam, bool preferHttps) :
     m_Nam(nam ? nam : new QNetworkAccessManager(this)),
     m_ServerCert(serverCert),
+    m_PreferHttps(preferHttps),
     m_UseTrueUid(useTrueUid)
 {
     m_BaseUrlHttp.setScheme("http");
@@ -41,17 +94,48 @@ NvHTTP::NvHTTP(NvAddress address, uint16_t httpsPort, QSslCertificate serverCert
     // Never use a proxy server
     QNetworkProxy noProxy(QNetworkProxy::NoProxy);
     m_Nam->setProxy(noProxy);
+
+    // Never follow HTTP/HTTPS redirects
+    m_Nam->setRedirectPolicy(QNetworkRequest::ManualRedirectPolicy);
 }
 
 NvHTTP::NvHTTP(NvComputer* computer, QNetworkAccessManager* nam) :
-    NvHTTP(computer->activeAddress, computer->activeHttpsPort, computer->serverCert, !computer->isNvidiaServerSoftware, nam)
+    m_Nam(nam ? nam : new QNetworkAccessManager(this))
 {
+    m_BaseUrlHttp.setScheme("http");
+    m_BaseUrlHttps.setScheme("https");
+
+    NvAddress activeAddress;
+    uint16_t activeHttpsPort;
+    {
+        QReadLocker lock(&computer->lock);
+        activeAddress = computer->activeAddress;
+        activeHttpsPort = computer->activeHttpsPort;
+        m_ServerCert = computer->serverCert;
+        m_PreferHttps = computer->isCaTrustedIdentity();
+        m_UseTrueUid = !computer->isNvidiaServerSoftware;
+    }
+
+    setAddress(activeAddress);
+    setHttpsPort(activeHttpsPort);
+
+    // Never use a proxy server
+    QNetworkProxy noProxy(QNetworkProxy::NoProxy);
+    m_Nam->setProxy(noProxy);
+
+    // Never follow HTTP/HTTPS redirects
+    m_Nam->setRedirectPolicy(QNetworkRequest::ManualRedirectPolicy);
 }
 
 void NvHTTP::setServerCert(QSslCertificate serverCert)
 {
     m_ServerInfoPinnedHttps = false;
     m_ServerCert = serverCert;
+}
+
+void NvHTTP::setPreferHttps(bool preferHttps)
+{
+    m_PreferHttps = preferHttps;
 }
 
 void NvHTTP::setAddress(NvAddress address)
@@ -98,25 +182,9 @@ uint16_t NvHTTP::httpsPort()
     return m_BaseUrlHttps.port();
 }
 
-QVector<int>
-NvHTTP::parseQuad(QString quad)
+bool NvHTTP::useTrueUid()
 {
-    QVector<int> ret;
-
-    // Return an empty vector for old GFE versions
-    // that were missing GfeVersion.
-    if (quad.isEmpty()) {
-        return ret;
-    }
-
-    QStringList parts = quad.split(".");
-    ret.reserve(parts.length());
-    for (int i = 0; i < parts.length(); i++)
-    {
-        ret.append(parts.at(i).toInt());
-    }
-
-    return ret;
+    return m_UseTrueUid;
 }
 
 int
@@ -142,8 +210,8 @@ NvHTTP::getServerInfo(NvLogLevel logLevel, bool fastFail)
     m_ServerInfoPinnedHttps = false;
     QString serverInfo;
 
-    // Check if we have a pinned cert and HTTPS port for this host yet
-    if (!m_ServerCert.isNull() && httpsPort() != 0)
+    // Check if we have a CA-trusted host or a pinned cert and HTTPS port for this host yet
+    if ((m_PreferHttps || !m_ServerCert.isNull()) && httpsPort() != 0)
     {
         try
         {
@@ -161,7 +229,7 @@ NvHTTP::getServerInfo(NvLogLevel logLevel, bool fastFail)
         {
             if (e.getStatusCode() == 401)
             {
-                // Certificate validation error, fallback to HTTP
+                // Client is not paired (TLS succeeded, HTTP returned 401), fallback to HTTP
                 serverInfo = openConnectionToString(m_BaseUrlHttp,
                                                     "serverinfo",
                                                     nullptr,
@@ -195,7 +263,7 @@ NvHTTP::getServerInfo(NvLogLevel logLevel, bool fastFail)
 
         // If we just needed to determine the HTTPS port, we'll try again over
         // HTTPS now that we have the port number
-        if (!m_ServerCert.isNull()) {
+        if (m_PreferHttps || !m_ServerCert.isNull()) {
             return getServerInfo(logLevel, fastFail);
         }
     }
@@ -233,7 +301,13 @@ NvHTTP::startApp(QString verb,
             displayQuery = DisplayLaunchOptions::query(state);
         }
         if (requestUuid) {
-            const auto apps = getAppList();
+            QVector<NvApp> apps;
+            try {
+                apps = getAppList();
+            } catch (const std::runtime_error&) {
+                // The host sent a malformed app list. Leave it empty so the
+                // identity check below fails with an error the user can act on.
+            }
             const bool matching = AppUuidLaunch::matchesAppIdentity(apps, appId, appUuid);
             if (!AppUuidLaunch::eligible(isGfe, getCurrentGame(serverInfo) == 0, capabilities,
                                          m_AppListPinnedHttps, matching, appUuid)) {
@@ -306,26 +380,49 @@ QVector<NvDisplayMode>
 NvHTTP::getDisplayModeList(QString serverInfo)
 {
     QXmlStreamReader xmlReader(serverInfo);
+    configureXmlReader(xmlReader);
     QVector<NvDisplayMode> modes;
 
-    while (!xmlReader.atEnd()) {
+    if (xmlReader.readNextStartElement() && XML_NAME_EQUALS(xmlReader.name(), "root")) {
         while (xmlReader.readNextStartElement()) {
-            auto name = xmlReader.name();
-            if (XML_NAME_EQUALS(name, "DisplayMode")) {
-                modes.append(NvDisplayMode());
+            if (XML_NAME_EQUALS(xmlReader.name(), "SupportedDisplayMode")) {
+                while (xmlReader.readNextStartElement()) {
+                    if (XML_NAME_EQUALS(xmlReader.name(), "DisplayMode")) {
+                        NvDisplayMode mode = {};
+                        while (xmlReader.readNextStartElement()) {
+                            auto name = xmlReader.name();
+                            if (XML_NAME_EQUALS(name, "Width")) {
+                                mode.width = xmlReader.readElementText().toInt();
+                            }
+                            else if (XML_NAME_EQUALS(name, "Height")) {
+                                mode.height = xmlReader.readElementText().toInt();
+                            }
+                            else if (XML_NAME_EQUALS(name, "RefreshRate")) {
+                                mode.refreshRate = xmlReader.readElementText().toInt();
+                            }
+                            else {
+                                xmlReader.skipCurrentElement();
+                            }
+                        }
+                        if (xmlReader.hasError()) {
+                            break;
+                        }
+                        modes.append(mode);
+                    }
+                    else {
+                        xmlReader.skipCurrentElement();
+                    }
+                }
             }
-            else if (!modes.isEmpty()) {
-                if (XML_NAME_EQUALS(name, "Width")) {
-                    modes.last().width = xmlReader.readElementText().toInt();
-                }
-                else if (XML_NAME_EQUALS(name, "Height")) {
-                    modes.last().height = xmlReader.readElementText().toInt();
-                }
-                else if (XML_NAME_EQUALS(name, "RefreshRate")) {
-                    modes.last().refreshRate = xmlReader.readElementText().toInt();
-                }
+            else {
+                xmlReader.skipCurrentElement();
             }
         }
+    }
+
+    if (xmlReader.hasError()) {
+        qWarning() << "Invalid serverinfo XML:" << xmlReader.errorString();
+        modes.clear();
     }
 
     return modes;
@@ -346,55 +443,80 @@ QVector<NvApp> NvHTTP::parseAppList(QString appxml)
 {
     verifyResponseStatus(appxml);
     QXmlStreamReader xmlReader(appxml);
+    configureXmlReader(xmlReader);
     QVector<NvApp> apps;
-    bool appUuidSeen = false;
-    while (!xmlReader.atEnd()) {
-        if (xmlReader.readNext() != QXmlStreamReader::StartElement) {
-            continue;
-        }
-        auto name = xmlReader.name();
-        if (XML_NAME_EQUALS(name, "App")) {
-            // We must have a valid app before advancing to the next one
-            if (!apps.isEmpty() && !apps.last().isInitialized()) {
-                qWarning() << "Invalid applist XML";
-                throw std::runtime_error("Invalid applist XML");
-            }
-            apps.append(NvApp());
-            appUuidSeen = false;
-        }
-        else if (!apps.isEmpty()) {
-            if (XML_NAME_EQUALS(name, "AppTitle")) {
-                // If an app has no name, Sunshine may send us <AppTitle/>,
-                // which readElementText() returns as a null QString.
-                // We want to treat this as an empty QString instead, so we
-                // will explicitly convert it. An empty string will satisfy
-                // NvApp's isInitialized() check.
-                QString name = xmlReader.readElementText();
-                if (name.isNull()) {
-                    name = "";
+    if (xmlReader.readNextStartElement() && XML_NAME_EQUALS(xmlReader.name(), "root")) {
+        while (xmlReader.readNextStartElement()) {
+            if (XML_NAME_EQUALS(xmlReader.name(), "App")) {
+                NvApp app;
+                bool appUuidSeen = false;
+                while (xmlReader.readNextStartElement()) {
+                    auto name = xmlReader.name();
+                    if (XML_NAME_EQUALS(name, "AppTitle")) {
+                        // If an app has no name, Sunshine may send us <AppTitle/>,
+                        // which readElementText() returns as a null QString.
+                        // We want to treat this as an empty QString instead, so we
+                        // will explicitly convert it. An empty string will satisfy
+                        // NvApp's isInitialized() check.
+                        QString title = xmlReader.readElementText();
+                        if (title.isNull()) {
+                            title = "";
+                        }
+                        app.name = title;
+                    }
+                    else if (XML_NAME_EQUALS(name, "ID")) {
+                        app.id = xmlReader.readElementText().toInt();
+                    }
+                    else if (XML_NAME_EQUALS(name, "UUID")) {
+                        // Ignore the UUID if the host sent more than one for this app
+                        const QString value = xmlReader.readElementText();
+                        app.uuid = appUuidSeen ? QString() : AppUuidLaunch::normalized(value);
+                        appUuidSeen = true;
+                    }
+                    else if (XML_NAME_EQUALS(name, "IsHdrSupported")) {
+                        app.hdrSupported = xmlReader.readElementText() == "1";
+                    }
+                    else if (XML_NAME_EQUALS(name, "IsAppCollectorGame")) {
+                        app.isAppCollectorGame = xmlReader.readElementText() == "1";
+                    }
+                    else {
+                        xmlReader.skipCurrentElement();
+                    }
                 }
-                apps.last().name = name;
+
+                if (xmlReader.hasError()) {
+                    break;
+                }
+
+                // We must have a valid app before appending it
+                if (!app.isInitialized()) {
+                    qWarning() << "Invalid applist XML: incomplete app entry";
+                    throw std::runtime_error("Invalid applist XML");
+                }
+
+                apps.append(app);
             }
-            else if (XML_NAME_EQUALS(name, "ID")) {
-                apps.last().id = xmlReader.readElementText().toInt();
-            }
-            else if (XML_NAME_EQUALS(name, "UUID")) {
-                const QString value = xmlReader.readElementText();
-                apps.last().uuid = appUuidSeen ? QString() : AppUuidLaunch::normalized(value);
-                appUuidSeen = true;
-            }
-            else if (XML_NAME_EQUALS(name, "IsHdrSupported")) {
-                apps.last().hdrSupported = xmlReader.readElementText() == "1";
-            }
-            else if (XML_NAME_EQUALS(name, "IsAppCollectorGame")) {
-                apps.last().isAppCollectorGame = xmlReader.readElementText() == "1";
+            else {
+                xmlReader.skipCurrentElement();
             }
         }
     }
 
     if (xmlReader.hasError()) {
-        for (NvApp& app : apps) app.uuid.clear();
+        qWarning() << "Invalid applist XML:" << xmlReader.errorString();
+        throw std::runtime_error("Invalid applist XML");
     }
+
+    // The apps are still usable if something follows the root element, but their UUIDs aren't trusted
+    while (!xmlReader.atEnd()) {
+        xmlReader.readNext();
+    }
+    if (xmlReader.hasError()) {
+        for (NvApp& app : apps) {
+            app.uuid.clear();
+        }
+    }
+
     return apps;
 }
 
@@ -402,6 +524,7 @@ void
 NvHTTP::verifyResponseStatus(QString xml)
 {
     QXmlStreamReader xmlReader(xml);
+    configureXmlReader(xmlReader);
 
     while (xmlReader.readNextStartElement())
     {
@@ -464,6 +587,7 @@ NvHTTP::getXmlString(QString xml,
                      QString tagName)
 {
     QXmlStreamReader xmlReader(xml);
+    configureXmlReader(xmlReader);
 
     while (!xmlReader.atEnd())
     {
@@ -483,14 +607,11 @@ NvHTTP::getXmlString(QString xml,
 
 void NvHTTP::handleSslErrors(QNetworkReply* reply, const QList<QSslError>& errors)
 {
-    bool ignoreErrors = true;
-
     if (m_ServerCert.isNull()) {
-        // We should never make an HTTPS request without a cert
-        Q_ASSERT(!m_ServerCert.isNull());
         return;
     }
 
+    bool ignoreErrors = true;
     for (const QSslError& error : errors) {
         if (m_ServerCert != error.certificate()) {
             ignoreErrors = false;
@@ -499,6 +620,28 @@ void NvHTTP::handleSslErrors(QNetworkReply* reply, const QList<QSslError>& error
     }
 
     if (ignoreErrors) {
+        reply->ignoreSslErrors(errors);
+        return;
+    }
+
+    // Allow a renewed single self-signed certificate that retains the same SPKI
+    QList<QSslCertificate> peerChain = reply->sslConfiguration().peerCertificateChain();
+    if (peerChain.size() != 1) {
+        return;
+    }
+
+    const QSslCertificate& peerCert = peerChain.first();
+    if (peerCert.isNull()) {
+        return;
+    }
+
+    for (const QSslError& error : errors) {
+        if (peerCert != error.certificate()) {
+            return;
+        }
+    }
+
+    if (isSameSelfSignedSpki(m_ServerCert, peerCert)) {
         reply->ignoreSslErrors(errors);
     }
 }
@@ -539,6 +682,20 @@ NvHTTP::openConnectionToString(QUrl baseUrl,
     return ret;
 }
 
+QByteArray
+NvHTTP::openConnectionToByteArray(QUrl url,
+                                  const QByteArray* postBody,
+                                  QString contentType,
+                                  int timeoutMs,
+                                  NvLogLevel logLevel)
+{
+    QNetworkReply* reply = openConnection(url, postBody, contentType, timeoutMs, logLevel);
+    QByteArray ret = reply->readAll();
+    delete reply;
+
+    return ret;
+}
+
 QNetworkReply*
 NvHTTP::openConnection(QUrl baseUrl,
                        QString command,
@@ -546,9 +703,6 @@ NvHTTP::openConnection(QUrl baseUrl,
                        int timeoutMs,
                        NvLogLevel logLevel)
 {
-    // Port must be set
-    Q_ASSERT(baseUrl.port(0) != 0);
-
     // Build a URL for the request
     QUrl url(baseUrl);
     url.setPath("/" + command);
@@ -558,10 +712,35 @@ NvHTTP::openConnection(QUrl baseUrl,
                  "&uuid=" + QUuid::createUuid().toRfc4122().toHex() +
                  ((arguments != nullptr) ? ("&" + arguments) : ""));
 
+    return openConnection(url, nullptr, QString(), timeoutMs, logLevel);
+}
+
+QNetworkReply*
+NvHTTP::openConnection(QUrl url,
+                       const QByteArray* postBody,
+                       QString contentType,
+                       int timeoutMs,
+                       NvLogLevel logLevel)
+{
+    // Port must be set
+    Q_ASSERT(url.port(0) != 0);
+
     QNetworkRequest request(url);
 
-    // Add our client certificate
-    request.setSslConfiguration(IdentityManager::get()->getSslConfig());
+    // Add our client certificate and disable TLS session resumption so every
+    // HTTPS request performs a full handshake against the current trust policy.
+    QSslConfiguration sslConfig = IdentityManager::get()->getSslConfig();
+    sslConfig.setSslOption(QSsl::SslOptionDisableSessionTickets, true);
+    sslConfig.setSslOption(QSsl::SslOptionDisableSessionSharing, true);
+    sslConfig.setSslOption(QSsl::SslOptionDisableSessionPersistence, true);
+    request.setSslConfiguration(sslConfig);
+
+    // Never follow HTTP/HTTPS redirects
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+
+    // Never store or send HTTP cookies
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     // Disable HTTP/2 (GFE 3.22 doesn't like it) and Qt 6 enables it by default
@@ -579,7 +758,16 @@ NvHTTP::openConnection(QUrl baseUrl,
 #endif
 
     auto sslErrorsConnection = connect(m_Nam, &QNetworkAccessManager::sslErrors, this, &NvHTTP::handleSslErrors);
-    QNetworkReply* reply = m_Nam->get(request);
+    QNetworkReply* reply;
+    if (postBody != nullptr) {
+        if (!contentType.isEmpty()) {
+            request.setHeader(QNetworkRequest::ContentTypeHeader, contentType);
+        }
+        reply = m_Nam->post(request, *postBody);
+    }
+    else {
+        reply = m_Nam->get(request);
+    }
     QEventLoop loop;
 
     // Connect the quit signals
@@ -633,17 +821,10 @@ NvHTTP::openConnection(QUrl baseUrl,
     if (reply->error() != QNetworkReply::NoError)
     {
         if (logLevel >= NvLogLevel::NVLL_ERROR) {
-            qWarning() << command << "request failed with error:" << reply->error();
+            qWarning() << url.path() << "request failed with error:" << reply->error();
         }
 
-        if (reply->error() == QNetworkReply::SslHandshakeFailedError) {
-            // This will trigger falling back to HTTP for the serverinfo query
-            // then pairing again to get the updated certificate.
-            GfeHttpResponseException exception(401, "Server certificate mismatch");
-            delete reply;
-            throw exception;
-        }
-        else if (reply->error() == QNetworkReply::OperationCanceledError) {
+        if (reply->error() == QNetworkReply::OperationCanceledError) {
             QString reason = reply->property("timeout_reason").toString();
             QtNetworkReplyException exception(QNetworkReply::TimeoutError,
                                               reason == "connection_timeout" ?
@@ -664,6 +845,38 @@ NvHTTP::openConnection(QUrl baseUrl,
     // otherwise we could falsely time out a slow response when we connected fine.
     Q_ASSERT(!connectTimer->isActive());
 #endif
+
+    // Reject HTTP/HTTPS redirects explicitly because ManualRedirectPolicy leaves
+    // reply->error() as QNetworkReply::NoError for 3xx responses.
+    QVariant statusCodeAttr = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+    int httpStatusCode = statusCodeAttr.isValid() ? statusCodeAttr.toInt() : 0;
+    if (reply->attribute(QNetworkRequest::RedirectionTargetAttribute).isValid() ||
+        (httpStatusCode >= 300 && httpStatusCode < 400)) {
+        if (logLevel >= NvLogLevel::NVLL_ERROR) {
+            qWarning() << url.path() << "request received unexpected HTTP redirect:" << httpStatusCode;
+        }
+
+        QtNetworkReplyException exception(QNetworkReply::ProtocolFailure,
+                                          httpStatusCode != 0 ?
+                                              QString("Unexpected HTTP redirect (%1)").arg(httpStatusCode) :
+                                              QString("Unexpected HTTP redirect"));
+        delete reply;
+        throw exception;
+    }
+
+    // If a self-signed server renewed its certificate using the same keypair,
+    // update m_ServerCert so callers (such as NvComputer) persist the new cert.
+    if (!m_ServerCert.isNull() && url.scheme() == "https") {
+        QList<QSslCertificate> peerChain = reply->sslConfiguration().peerCertificateChain();
+        if (peerChain.size() == 1) {
+            const QSslCertificate& peerCert = peerChain.first();
+            if (!peerCert.isNull() && peerCert != m_ServerCert &&
+                isSameSelfSignedSpki(m_ServerCert, peerCert)) {
+                qInfo() << "Updating pinned server certificate after same-key renewal for" << m_Address.toString();
+                m_ServerCert = peerCert;
+            }
+        }
+    }
 
     return reply;
 }

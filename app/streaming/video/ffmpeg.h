@@ -1,7 +1,9 @@
 #pragma once
 
 #include <functional>
+#include <QByteArray>
 #include <QQueue>
+#include <QSet>
 #include <set>
 
 #include "../bandwidth.h"
@@ -94,7 +96,7 @@ private:
 
     void reset();
 
-    void writeBuffer(PLENTRY entry, int& offset);
+    void writeBuffer(PLENTRY entry);
 
     static
     enum AVPixelFormat ffGetFormat(AVCodecContext* context,

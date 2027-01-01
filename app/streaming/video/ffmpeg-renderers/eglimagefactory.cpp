@@ -46,9 +46,16 @@ bool EglImageFactory::initializeEGL(IFFmpegRenderer* eglRenderer,
     SDL_assert(!m_Renderer);
     m_Renderer = eglRenderer;
 
-    if (!ext.isSupported("EGL_EXT_image_dma_buf_import")) {
+    if (!ext.versionAtLeast(1, 5) &&
+        !ext.isSupported("EGL_KHR_image_base") &&
+        !ext.isSupported("EGL_KHR_image")) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                     "DRM-EGL: DMABUF unsupported");
+                     "EGL: EGL_KHR_image unsupported");
+        return false;
+    }
+    else if (!ext.isSupported("EGL_EXT_image_dma_buf_import")) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                     "EGL: DMABUF unsupported");
         return false;
     }
 
@@ -58,14 +65,29 @@ bool EglImageFactory::initializeEGL(IFFmpegRenderer* eglRenderer,
         m_eglQueryDmaBufModifiersEXT = (typeof(m_eglQueryDmaBufModifiersEXT))eglGetProcAddress("eglQueryDmaBufModifiersEXT");
     }
 
-    // NB: eglCreateImage() and eglCreateImageKHR() have slightly different definitions
-    m_eglCreateImage = (typeof(m_eglCreateImage))eglGetProcAddress("eglCreateImage");
-    m_eglCreateImageKHR = (typeof(m_eglCreateImageKHR))eglGetProcAddress("eglCreateImageKHR");
-    m_eglDestroyImage = (typeof(m_eglDestroyImage))eglGetProcAddress("eglDestroyImage");
-    m_eglDestroyImageKHR = (typeof(m_eglDestroyImageKHR))eglGetProcAddress("eglDestroyImageKHR");
+    // NB: eglCreateImage() and eglCreateImageKHR() have slightly different definitions.
+    // Only use core EGL 1.5 entry points when supported by the display, and always pair
+    // create/destroy functions from the same API.
+    if (ext.versionAtLeast(1, 5)) {
+        m_eglCreateImage = (typeof(m_eglCreateImage))eglGetProcAddress("eglCreateImage");
+        m_eglDestroyImage = (typeof(m_eglDestroyImage))eglGetProcAddress("eglDestroyImage");
+        if (!m_eglCreateImage || !m_eglDestroyImage) {
+            m_eglCreateImage = nullptr;
+            m_eglDestroyImage = nullptr;
+        }
+    }
 
-    if (!(m_eglCreateImage && m_eglDestroyImage) &&
-        !(m_eglCreateImageKHR && m_eglDestroyImageKHR)) {
+    if (!m_eglCreateImage &&
+        (ext.isSupported("EGL_KHR_image_base") || ext.isSupported("EGL_KHR_image"))) {
+        m_eglCreateImageKHR = (typeof(m_eglCreateImageKHR))eglGetProcAddress("eglCreateImageKHR");
+        m_eglDestroyImageKHR = (typeof(m_eglDestroyImageKHR))eglGetProcAddress("eglDestroyImageKHR");
+        if (!m_eglCreateImageKHR || !m_eglDestroyImageKHR) {
+            m_eglCreateImageKHR = nullptr;
+            m_eglDestroyImageKHR = nullptr;
+        }
+    }
+
+    if (!m_eglCreateImage && !m_eglCreateImageKHR) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                      "Missing eglCreateImage()/eglDestroyImage() in EGL driver");
         return false;
@@ -114,9 +136,9 @@ ssize_t EglImageFactory::exportDRMImages(AVFrame* frame, EGLDisplay dpy, EGLImag
             attribs[attribIndex++] = plane.pitch;
             if (m_EGLExtDmaBuf && object.format_modifier != DRM_FORMAT_MOD_INVALID) {
                 attribs[attribIndex++] = EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT;
-                attribs[attribIndex++] = (EGLint)(object.format_modifier & 0xFFFFFFFF);
+                attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.format_modifier & 0xFFFFFFFF);
                 attribs[attribIndex++] = EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT;
-                attribs[attribIndex++] = (EGLint)(object.format_modifier >> 32);
+                attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.format_modifier >> 32);
             }
             break;
 
@@ -129,9 +151,9 @@ ssize_t EglImageFactory::exportDRMImages(AVFrame* frame, EGLDisplay dpy, EGLImag
             attribs[attribIndex++] = plane.pitch;
             if (m_EGLExtDmaBuf && object.format_modifier != DRM_FORMAT_MOD_INVALID) {
                 attribs[attribIndex++] = EGL_DMA_BUF_PLANE1_MODIFIER_LO_EXT;
-                attribs[attribIndex++] = (EGLint)(object.format_modifier & 0xFFFFFFFF);
+                attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.format_modifier & 0xFFFFFFFF);
                 attribs[attribIndex++] = EGL_DMA_BUF_PLANE1_MODIFIER_HI_EXT;
-                attribs[attribIndex++] = (EGLint)(object.format_modifier >> 32);
+                attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.format_modifier >> 32);
             }
             break;
 
@@ -144,9 +166,9 @@ ssize_t EglImageFactory::exportDRMImages(AVFrame* frame, EGLDisplay dpy, EGLImag
             attribs[attribIndex++] = plane.pitch;
             if (m_EGLExtDmaBuf && object.format_modifier != DRM_FORMAT_MOD_INVALID) {
                 attribs[attribIndex++] = EGL_DMA_BUF_PLANE2_MODIFIER_LO_EXT;
-                attribs[attribIndex++] = (EGLint)(object.format_modifier & 0xFFFFFFFF);
+                attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.format_modifier & 0xFFFFFFFF);
                 attribs[attribIndex++] = EGL_DMA_BUF_PLANE2_MODIFIER_HI_EXT;
-                attribs[attribIndex++] = (EGLint)(object.format_modifier >> 32);
+                attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.format_modifier >> 32);
             }
             break;
 
@@ -159,9 +181,9 @@ ssize_t EglImageFactory::exportDRMImages(AVFrame* frame, EGLDisplay dpy, EGLImag
             attribs[attribIndex++] = plane.pitch;
             if (m_EGLExtDmaBuf && object.format_modifier != DRM_FORMAT_MOD_INVALID) {
                 attribs[attribIndex++] = EGL_DMA_BUF_PLANE3_MODIFIER_LO_EXT;
-                attribs[attribIndex++] = (EGLint)(object.format_modifier & 0xFFFFFFFF);
+                attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.format_modifier & 0xFFFFFFFF);
                 attribs[attribIndex++] = EGL_DMA_BUF_PLANE3_MODIFIER_HI_EXT;
-                attribs[attribIndex++] = (EGLint)(object.format_modifier >> 32);
+                attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.format_modifier >> 32);
             }
             break;
 
@@ -330,9 +352,9 @@ ssize_t EglImageFactory::exportVAImages(AVFrame *frame, uint32_t exportFlags, EG
                 attribs[attribIndex++] = layer.pitch[0];
                 if (m_EGLExtDmaBuf && object.drm_format_modifier != DRM_FORMAT_MOD_INVALID) {
                     attribs[attribIndex++] = EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT;
-                    attribs[attribIndex++] = (EGLint)(object.drm_format_modifier & 0xFFFFFFFF);
+                    attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.drm_format_modifier & 0xFFFFFFFF);
                     attribs[attribIndex++] = EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT;
-                    attribs[attribIndex++] = (EGLint)(object.drm_format_modifier >> 32);
+                    attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.drm_format_modifier >> 32);
                 }
                 break;
 
@@ -345,9 +367,9 @@ ssize_t EglImageFactory::exportVAImages(AVFrame *frame, uint32_t exportFlags, EG
                 attribs[attribIndex++] = layer.pitch[1];
                 if (m_EGLExtDmaBuf && object.drm_format_modifier != DRM_FORMAT_MOD_INVALID) {
                     attribs[attribIndex++] = EGL_DMA_BUF_PLANE1_MODIFIER_LO_EXT;
-                    attribs[attribIndex++] = (EGLint)(object.drm_format_modifier & 0xFFFFFFFF);
+                    attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.drm_format_modifier & 0xFFFFFFFF);
                     attribs[attribIndex++] = EGL_DMA_BUF_PLANE1_MODIFIER_HI_EXT;
-                    attribs[attribIndex++] = (EGLint)(object.drm_format_modifier >> 32);
+                    attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.drm_format_modifier >> 32);
                 }
                 break;
 
@@ -360,9 +382,9 @@ ssize_t EglImageFactory::exportVAImages(AVFrame *frame, uint32_t exportFlags, EG
                 attribs[attribIndex++] = layer.pitch[2];
                 if (m_EGLExtDmaBuf && object.drm_format_modifier != DRM_FORMAT_MOD_INVALID) {
                     attribs[attribIndex++] = EGL_DMA_BUF_PLANE2_MODIFIER_LO_EXT;
-                    attribs[attribIndex++] = (EGLint)(object.drm_format_modifier & 0xFFFFFFFF);
+                    attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.drm_format_modifier & 0xFFFFFFFF);
                     attribs[attribIndex++] = EGL_DMA_BUF_PLANE2_MODIFIER_HI_EXT;
-                    attribs[attribIndex++] = (EGLint)(object.drm_format_modifier >> 32);
+                    attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.drm_format_modifier >> 32);
                 }
                 break;
 
@@ -375,9 +397,9 @@ ssize_t EglImageFactory::exportVAImages(AVFrame *frame, uint32_t exportFlags, EG
                 attribs[attribIndex++] = layer.pitch[3];
                 if (m_EGLExtDmaBuf && object.drm_format_modifier != DRM_FORMAT_MOD_INVALID) {
                     attribs[attribIndex++] = EGL_DMA_BUF_PLANE3_MODIFIER_LO_EXT;
-                    attribs[attribIndex++] = (EGLint)(object.drm_format_modifier & 0xFFFFFFFF);
+                    attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.drm_format_modifier & 0xFFFFFFFF);
                     attribs[attribIndex++] = EGL_DMA_BUF_PLANE3_MODIFIER_HI_EXT;
-                    attribs[attribIndex++] = (EGLint)(object.drm_format_modifier >> 32);
+                    attribs[attribIndex++] = (EGLAttrib)(uint32_t)(object.drm_format_modifier >> 32);
                 }
                 break;
 

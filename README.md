@@ -108,8 +108,8 @@ make -j1 debug
 ## License and attribution
 
 Perigee derives from Moonlight Qt, forked at
-`ac296864ace96f51ad75f78b90644bdbca76c332`. Since 7.0.2 it includes upstream
-`master` up to `a85f933ed0bcdefd47e70719a3b8d2f98b840897`.
+`ac296864ace96f51ad75f78b90644bdbca76c332`. It includes upstream
+`master` up to `f84445e54f40c090cd431bed7506d64ad581fadd`.
 See the [GPL license](LICENSE), [asset provenance](ASSET_NOTICES.md) for the
 Earth and Moon icon, and [repository analysis](docs/REPOSITORY_ANALYSIS.md) for
 dependency pins and source provenance.

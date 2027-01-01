@@ -3,10 +3,12 @@
 #include "nvhttp.h"
 #include "nvaddress.h"
 
-#include <QThread>
+#include <QAtomicInt>
+#include <QMetaType>
 #include <QReadWriteLock>
 #include <QSettings>
-#include <QRunnable>
+#include <QSharedPointer>
+#include <QVector>
 
 class CopySafeReadWriteLock : public QReadWriteLock
 {
@@ -22,16 +24,37 @@ class NvComputer
 {
     friend class PcMonitorThread;
     friend class ComputerManager;
-    friend class PendingQuitTask;
 
 private:
     void sortAppList();
 
     bool updateAppList(QVector<NvApp> newAppList);
 
-    bool pendingQuit;
+    void markDeleted()
+    {
+        m_Deleted.storeRelease(1);
+    }
 
 public:
+    bool
+    isDeleted() const
+    {
+        return m_Deleted.loadAcquire() != 0;
+    }
+
+    static bool
+    isCaTrustedServerId(const QString& id)
+    {
+        return id.startsWith(QLatin1String(LI_SID_PREFIX_CA));
+    }
+
+    // Caller must hold lock (or be the sole owner)
+    bool
+    isCaTrustedIdentity() const
+    {
+        return isCaTrustedServerId(serverId);
+    }
+
     NvComputer() = default;
 
     // Caller is responsible for synchronizing read access to the other host
@@ -59,6 +82,9 @@ public:
         RI_LAN,
         RI_VPN,
     };
+
+    static ReachabilityType
+    getAddressReachability(const NvAddress& address);
 
     ReachabilityType
     getActiveAddressReachability() const;
@@ -88,18 +114,19 @@ public:
     };
 
     // Ephemeral traits
-    ComputerState state;
-    PairState pairState;
+    ComputerState state = CS_UNKNOWN;
+    PairState pairState = PS_UNKNOWN;
     NvAddress activeAddress;
-    uint16_t activeHttpsPort;
-    int currentGameId;
+    uint16_t activeHttpsPort = 0;
+    int currentGameId = 0;
     QString gfeVersion;
     QString appVersion;
     QVector<NvDisplayMode> displayModes;
-    int maxLumaPixelsHEVC;
-    int serverCodecModeSupport;
+    int maxLumaPixelsHEVC = 0;
+    int serverCodecModeSupport = 0;
     QString gpuModel;
-    bool isSupportedServerVersion;
+    bool isSupportedServerVersion = false;
+    QString legacyUniqueId;
     ApolloCapabilities apolloCapabilities;
 
     // Persisted traits
@@ -109,11 +136,12 @@ public:
     NvAddress manualAddress;
     QByteArray macAddress;
     QString name;
-    bool hasCustomName;
+    bool hasCustomName = false;
     QString uuid;
+    QString serverId;
     QSslCertificate serverCert;
     QVector<NvApp> appList;
-    bool isNvidiaServerSoftware;
+    bool isNvidiaServerSoftware = false;
     QString administrationUrl;
     QString transferUrl;
     bool useAppUuid = false;
@@ -125,5 +153,8 @@ public:
     mutable CopySafeReadWriteLock lock;
 
 private:
-    uint16_t externalPort;
+    QAtomicInt m_Deleted;
+    uint16_t externalPort = 0;
 };
+
+Q_DECLARE_METATYPE(QSharedPointer<NvComputer>)

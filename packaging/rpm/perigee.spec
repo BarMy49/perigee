@@ -12,6 +12,7 @@ BuildRequires:  make
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtsvg-devel
+BuildRequires:  pkgconfig(expat)
 BuildRequires:  pkgconfig(openssl)
 BuildRequires:  pkgconfig(sdl2)
 BuildRequires:  pkgconfig(SDL2_ttf)
@@ -60,7 +61,8 @@ for entry in \
     moonlight-common-c/moonlight-common-c/enet/LICENSE \
     moonlight-common-c/moonlight-common-c/nanors/LICENSE \
     qmdnsengine/qmdnsengine/LICENSE.txt \
-    h264bitstream/LICENSE \
+    mini-sps-patcher/mini-sps-patcher/LICENSE \
+    mini-sps-patcher/mini-sps-patcher/h264bitstream/LICENSE \
     app/SDL_GameControllerDB/LICENSE; do
     install -Dm644 "$entry" "%{buildroot}%{_licensedir}/perigee/$entry"
 done

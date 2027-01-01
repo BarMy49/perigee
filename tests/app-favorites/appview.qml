@@ -7,7 +7,7 @@ Item {
     Perigee.AppView {
         objectName: "appGrid"
         anchors.fill: parent
-        computerIndex: 0
+        computerUuid: "favorites-fixture-0"
         showGames: true
     }
 }
