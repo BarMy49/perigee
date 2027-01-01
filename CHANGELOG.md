@@ -4,8 +4,15 @@ Notable changes in each Perigee release. Full notes and downloads are on the
 [releases page](https://github.com/BarMy49/perigee/releases), and the release
 text lives in [packaging/release-notes](packaging/release-notes).
 
-## Unreleased
+## 7.1.0 (2027-01-01)
 
+- **Settings → Session profile** lets you create, edit, rename and delete
+  profiles. Programming and Gaming are now just the starting entries, and saved
+  profiles are kept. The floating profile button lists every profile and has a
+  **Manage profiles** entry.
+- The in-stream menu (**Ctrl+Alt+Shift+O**) is a dark card with numbered rows
+  instead of outlined text. It scales with the stream window and the display. Its
+  actions and keys are the same.
 - **Settings → Keyboard shortcuts** is easier to read and change. Shortcuts are
   grouped, explained and shown as full key combinations. Select one and press a
   letter to change it. Changes save right away, and a letter that is already
@@ -22,8 +29,12 @@ text lives in [packaging/release-notes](packaging/release-notes).
     can't pair with. Existing keys are kept, and so is pairing with them. For a
     new GeForce Experience pairing, start Perigee with
     `CLIENT_KEY_ALGORITHM=RSA CLIENT_KEY_PARAMETER=2048` before the first run.
-  - Discord Rich Presence now also works on Linux. It can be turned off in
-    Settings.
+  - Discord Rich Presence now also works on Linux and is on by default. It can be
+    turned off in Settings.
+  - Hosts whose certificate comes from a certificate authority no longer have it
+    pinned, so clipboard and Apollo options are off for them. Sunshine and Apollo
+    normally use self-signed certificates and are not affected.
+  - The Windows installer also installs Microsoft's GameInput runtime.
   - Many fixes for the Vulkan, VAAPI, VDPAU, DRM, CUDA and D3D11 renderers, 10-bit
     and HDR colors, gamepads, touch, pairing, box art and ending a stream.
   - Safer handling of data sent by the host, and no more redirects or cookies.

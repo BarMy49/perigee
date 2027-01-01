@@ -2,8 +2,9 @@
 
 This is the Milestone 7 maintenance workflow. The first upstream merge (PR #11,
 released in 7.0.2) brought in Moonlight Qt `master` up to
-`a85f933ed0bcdefd47e70719a3b8d2f98b840897`, and the second one (January 2027) up to
-`f84445e54f40c090cd431bed7506d64ad581fadd`; start the next update from there.
+`a85f933ed0bcdefd47e70719a3b8d2f98b840897`, and the second one (PR #16,
+released in 7.1.0) up to `f84445e54f40c090cd431bed7506d64ad581fadd`; start the
+next update from there.
 Choose a specific reviewed upstream revision before an update; do not silently track a moving branch or replace Common C with a fork.
 
 ## Baseline and isolation
